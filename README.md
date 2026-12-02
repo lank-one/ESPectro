@@ -207,6 +207,10 @@ If you are unsure whether a specific use case is legal in your country, consult 
 - **Reference PCB design:** Teapot174 and Dripside — Gerber files published in the upstream repository's `/others` folder
 - **Hardware build, wiring documentation, and this repository:** [lank-one](https://github.com/lank-one)
 
+## Sponsors
+
+See who's currently sponsoring ESPectro on the [GitHub Sponsors page →](https://github.com/sponsors/lank-one)
+
 ## License
 
 This repository contains two separately licensed parts:
