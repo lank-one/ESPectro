@@ -14,11 +14,14 @@
   <img src="https://img.shields.io/badge/firmware-ESP--HACK-critical" alt="Firmware: ESP-HACK">
   <img src="https://img.shields.io/badge/version-v1.3-blue" alt="Firmware version: v1.3">
   <img src="https://img.shields.io/github/license/lank-one/ESPectro" alt="License">
+  <img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-ff69b4?logo=githubsponsors" alt="Sponsor">
 </p>
 
 🚧 **En construcción** — el hardware y la documentación todavía se están desarrollando.
 
 Un dispositivo DIY multifunción de pentesting basado en el firmware [ESP-HACK](https://github.com/Teapot174/ESP-HACK).
+
+> 💛 **Apoya ESPectro** — este proyecto (hardware, firmware y documentación) se financia a través de [GitHub Sponsors](https://github.com/sponsors/lank-one), no se vende como producto terminado (ver [Aviso legal](#aviso-legal) para el motivo). Los patrocinios financian tiradas de PCBs, componentes y el mantenimiento continuo de la documentación — [hazte sponsor →](https://github.com/sponsors/lank-one)
 
 ## Índice
 
