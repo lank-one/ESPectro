@@ -207,6 +207,10 @@ Si tienes dudas sobre si un caso de uso concreto es legal en tu país, consulta 
 - **Diseño de la PCB de referencia:** Teapot174 y Dripside — archivos Gerber publicados en la carpeta `/others` del repositorio original
 - **Montaje de hardware, documentación de cableado y este repositorio:** [lank-one](https://github.com/lank-one)
 
+## Sponsors
+
+Consulta quién patrocina ESPectro actualmente en la [página de GitHub Sponsors →](https://github.com/sponsors/lank-one)
+
 ## Licencia
 
 Este repositorio contiene dos partes con licencias distintas:
