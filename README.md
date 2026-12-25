@@ -69,25 +69,27 @@ _(Approximate prices, VAT included; shipping and soldering tools not included. "
 | Qty | Component | Purchase | Approx. unit price |
 | --- | --- | --- | --- |
 | 1 | Custom PCB — official ESP-HACK reference design | [JLCPCB](https://jlcpcb.com/) | €4.31 |
-| 1 | ESP32 Dev Kit, **38-pin, wide (~28 mm)**, WROOM-32, USB-C, CP2102 — Diymore | [Amazon.es](https://www.amazon.es/dp/B0D9BSKR16) | — |
+| 1 | ESP32 Dev Kit, **38-pin, wide (~28 mm)**, WROOM-32, USB-C, CP2102 — Diymore, 1 of a 3-pack (€10.99 single) | [Amazon.es](https://www.amazon.es/dp/B0D9BSKR16) | ≈€6.66 |
 | 1 | CC1101 433 MHz RF module — ICQUANZX | [Amazon.es](https://www.amazon.es/dp/B07YX92NMP) | €8.99 |
 | 1 | 1.3" OLED display (SH1106, I²C) — ½ of a 2-pack | [Amazon.es](https://www.amazon.es/dp/B0DFCKSWH9) | ≈€6.00 |
 | 4 | Tactile buttons 6×6 mm, **2-pin SMD** — 4 of a 20-pack | [AliExpress](https://es.aliexpress.com/item/4000678658427.html) | ≈€0.44 |
 | 1 | MicroSD module **3.3V** (mini, pinout `3V3·CS·MOSI·CLK·MISO·GND`) — Create idea, 1 of a 10-pack | [Amazon.es](https://www.amazon.es/dp/B0DRXBF5RW) | ≈€1.40 |
-| 1 + 1 | IR receiver **VS1838B** + IR LED **940 nm 5 mm** (bare components) — EMSea kit 20+20 | [Amazon.es](https://www.amazon.es/dp/B0CN8KPVQM) | — |
-| 1 | Resistor 100–220 Ω, ¼ W (in series with the IR LED) — from an assortment kit | [Amazon.es](https://www.amazon.es/dp/B09LRWR4D2) | — |
+| 1 + 1 | IR receiver **VS1838B** + IR LED **940 nm 5 mm** (bare components) — 1 pair of an EMSea 20+20 kit | [Amazon.es](https://www.amazon.es/dp/B0CN8KPVQM) | ≈€0.64 |
+| 1 | Resistor 100–220 Ω, ¼ W (in series with the IR LED) — from an assortment kit (€11.99 the kit) | [Amazon.es](https://www.amazon.es/dp/B09LRWR4D2) | a few cents |
 | 2 × 4 pins | 2.54 mm **female** header (socket for the CC1101) | [Amazon.es](https://www.amazon.es/ANGEEK-Single-Breakable-Connector-Arduino/dp/B07XXXNH9V) | ≈€0.48 |
 
 ### Back plate (power)
 
 | Qty | Component | Purchase | Approx. unit price |
 | --- | --- | --- | --- |
-| 1 | TP4056 charger module, USB-C, **with protection** (OUT± / B± pads) — StarMaker | [Amazon.es](https://www.amazon.es/dp/B0D9TSG6VB) | — |
+| 1 | TP4056 charger module, USB-C, **with protection** (OUT± / B± pads) — StarMaker, 1 of a 5-pack | [Amazon.es](https://www.amazon.es/dp/B0D9TSG6VB) | ≈€1.40 |
 | 1 | AP2112K-3.3TRG1 LDO regulator, SOT-23-5 (chip marked **G3P**) | AliExpress (10-pack) | — |
 | 1 | Slide switch SPDT, 3 pins, 2.54 mm, side lever | _to be selected_ | — |
 | 1 | LiPo 1S battery **EEMB LP603449**, 3.7 V 1100 mAh, built-in PCM, JST-PH 2.0 plug — ¼ of a 4-pack | [Amazon.es](https://www.amazon.es/s?k=EEMB+LP603449) | ≈€6.50 |
 | 1 | JST-PH 2.0 2-pin **male** cable, 10 cm, 22 AWG — 1 of a 40+40 pack | [Amazon.es](https://www.amazon.es/dp/B0G5Y61VP3) | ≈€0.21 |
 | 4 + 8 | M2 brass standoffs female-female 15 mm + M2×4 screws | _to be selected_ | — |
+
+**Approx. cost per unit: ≈ €37.03** _(main board ≈ €28.92 + power ≈ €8.11; excludes the AP2112K, switch and standoffs — still to be priced — plus shipping, consumables and tools)._
 
 ### Consumables (shared across units)
 
