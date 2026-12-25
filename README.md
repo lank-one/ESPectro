@@ -42,6 +42,7 @@ A DIY multi-function pentesting device built on the [ESP-HACK](https://github.co
 - [x] Firmware built and flashed (ESPectro fork, SH1106 environment)
 - [x] All modules wired and tested: OLED, Wi-Fi, BT, microSD, CC1101 (SubGHz), IR TX/RX
 - [x] Wiring and pinouts documented ([Assembly Notes](docs/ASSEMBLY-NOTES.md))
+- [x] **Hunt — passive BLE recon:** scanner, Fox Hunt (RSSI tracking) and multi-brand tracker detection (AirTag, Tile, SmartTag, Google FMD, Chipolo, Pebblebee, DULT…)
 - [ ] Enclosure / 3D case
 - [ ] Final photos of the assembled device
 
@@ -181,6 +182,18 @@ Boards were ordered through **JLCPCB**, with an estimated delivery of **7–10 b
 > **Note on reuse:** the Gerber files are not this repository's own design — they belong to the upstream ESP-HACK project. If you mirror them into your own repo rather than only linking to the source, keep the original attribution intact and check the upstream repository's license before redistributing.
 
 📄 **Full build notes:** [Assembly Notes (EN)](docs/ASSEMBLY-NOTES.md) · [Notas de montaje (ES)](docs/ASSEMBLY-NOTES.es.md)
+
+## Hunt — BLE Reconnaissance
+
+A top-level menu section (fox icon) that turns ESPectro into a **passive** Bluetooth LE recon tool:
+
+- **BLE Scanner** — lists nearby BLE devices by signal, with company ID, service UUIDs and an auto-classification tag.
+- **Fox Hunt** — pick a device and track it down by RSSI (big readout, proximity bar, HOT/COLD trend).
+- **Tracker detection** — flags AirTag/Find My, Tile, Samsung SmartTag, Google Find My Device, Chipolo, Pebblebee, the generic DULT anti-stalking standard, Flipper Zero and Flock Safety cameras.
+
+> **⚠️ Listen-only.** Hunt never transmits; detection tags are hints, not proof (BLE advertisements are unauthenticated). For defensive anti-stalking sweeps and learning, not for tracking people.
+
+📄 Full details: [docs/BLE-HUNT.md](docs/BLE-HUNT.md)
 
 ## Firmware Installation
 
