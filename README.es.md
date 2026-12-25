@@ -83,13 +83,13 @@ _(Precios aproximados, IVA incluido; envío y herramientas de soldadura no inclu
 | Uds | Componente | Compra | Precio aprox. unidad |
 | --- | --- | --- | --- |
 | 1 | Módulo cargador TP4056, USB-C, **con protección** (pads OUT± / B±) — StarMaker, 1 de un pack de 5 | [Amazon.es](https://www.amazon.es/dp/B0D9TSG6VB) | ≈1,40 € |
-| 1 | Regulador LDO AP2112K-3.3TRG1, SOT-23-5 (chip marcado **G3P**) | AliExpress (lote de 10) | — |
+| 1 | Regulador LDO AP2112K-3.3TRG1, SOT-23-5 — MSKSEMI, la pieza exacta del diseño de la PCB de referencia (LCSC C22365427) | [LCSC](https://www.lcsc.com/product-detail/C22365427.html) | ≈0,08 € _(+ envío/aranceles desde LCSC)_ |
 | 1 | Interruptor deslizante SPDT, 3 pines, 2,54 mm, palanca lateral | _pendiente de elegir_ | — |
 | 1 | Batería LiPo 1S **EEMB LP603449**, 3,7 V 1100 mAh, PCM integrado, conector JST-PH 2.0 — ¼ de un pack de 4 | [Amazon.es](https://www.amazon.es/s?k=EEMB+LP603449) | ≈6,50 € |
 | 1 | Cable JST-PH 2.0 2 pines **macho**, 10 cm, 22 AWG — 1 de un pack de 40+40 | [Amazon.es](https://www.amazon.es/dp/B0G5Y61VP3) | ≈0,21 € |
-| 4 + 8 | Separadores de latón M2 hembra-hembra 15 mm + tornillos M2×4 | _pendiente de elegir_ | — |
+| 4 + 8 | Separadores de 15 mm **impresos en 3D en PETG** (diseño pendiente) + tornillos M2×4 avellanados | — | — |
 
-**Coste aprox. por unidad: ≈ 37,03 €** _(placa principal ≈ 28,92 € + alimentación ≈ 8,11 €; sin contar el AP2112K, el interruptor y los separadores — pendientes de precio — ni envío, consumibles o herramientas)._
+**Coste aprox. por unidad: ≈ 37,11 €** _(placa principal ≈ 28,92 € + alimentación ≈ 8,19 €; sin contar el interruptor y los separadores — pendientes de precio — ni envío, consumibles o herramientas)._
 
 ### Consumibles (compartidos entre unidades)
 
