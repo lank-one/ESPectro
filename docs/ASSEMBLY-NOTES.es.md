@@ -13,8 +13,16 @@ La PCB de referencia son **dos placas unidas por una muesca (V-score)**,
 pensadas para **separarse y apilarse (sándwich)**, conectadas por headers
 placa-a-placa:
 
-- **Placa principal** (`esp-hack`): ESP32, SD, CC1101, IR, conector BAT.
-- **Back plate**: OLED, botones, cargador TP4056 (POWER / IN± / OUT±).
+- **Placa principal** (`esp-hack`): OLED y botones por delante; ESP32, SD,
+  CC1101, IR y los pads BAT por detrás.
+- **Back plate** (alimentación): cargador TP4056 (IN± / OUT±), regulador
+  AP2112K de 3,3 V, interruptor POWER y los pads `+ −` que van al BAT de la
+  placa principal.
+
+La back plate se apila **detrás** de la placa principal con la misma
+orientación (por traslación, sin darle la vuelta): los agujeros M2 de las
+esquinas coinciden y sus pads `+ −` quedan sobre los pads BAT. Su cara de
+componentes mira al ESP32; la batería va en su cara exterior.
 
 > **ESPectro-0 se dejó SIN separar** (panel plano) → queda **más grande**. Para
 > las siguientes unidades, **separa por el V-score y apila** para un dispositivo
@@ -42,6 +50,13 @@ La placa necesita el módulo **mini de 3.3 V** con el orden de pines
     corrige el orden de pines **y** deja el cuerpo libre del CC1101. Verifica
     con continuidad antes de soldar: `3V3·CS·MOSI·CLK·MISO·GND` debe casar por
     nombre (CS↔G15, MOSI↔G13, CLK↔G14, MISO↔G17).
+- **Prueba cada módulo ANTES de soldarlo** (ESP32 suelto + 6 cables Dupont +
+  un pequeño programa de prueba con `SD.begin()`). Una vez soldado, el lector
+  queda con la chapa contra la PCB y no se puede ni ver ni presionar. En un
+  lote de 8 módulos, **2 salieron muertos** y algunos solo leían presionando la
+  chapa — usa solo los que leen a la primera. Síntoma de lector muerto:
+  `sdCommand(): Card Failed! cmd: 0x00` aunque 3,3 V, continuidad y FAT32 estén
+  bien. (Que MISO mida ~10 kΩ a 3V3 es el pull-up del módulo — normal.)
 - **Tarjetas:** formatea en **FAT32** (usa el *SD Card Formatter* oficial). Las
   tarjetas viejas/pequeñas (2 GB) pueden fallar al iniciar — usa una **SDHC**
   moderna (16 GB funcionó). El firmware crea sus carpetas al primer arranque. El
@@ -87,6 +102,13 @@ antes de cablear.
 > siguientes unidades, busca módulos IR con pinout/tamaño que encajen para
 > evitar cablear a mano.
 
+**Las unidades compactas (ESPectro-1+) usan componentes sueltos** en vez de
+módulos:
+- **RX:** VS1838B, de pie, con la cúpula hacia el borde del V-score.
+- **TX:** LED IR 940 nm 5 mm + resistencia de **100–220 Ω** en serie en el
+  ánodo (pata larga → resistencia → DAT; pata corta → pad cuadrado GND). El
+  pad VCC de la huella del TX queda libre. Alcance: unos metros.
+
 **Pruebas:** TV-B-Gone → apunta el emisor a la **cámara frontal del móvil**,
 debe verse parpadear (es invisible al ojo). IR Read → apunta un mando de la tele
 al receptor, captura el código (necesita la SD funcionando).
@@ -95,11 +117,21 @@ al receptor, captura el código (necesita la SD funcionando).
 
 ## 5. Alimentación
 
-- En ESPectro-0 **no hay batería** → se alimenta por el **USB-C** del ESP32
-  (powerbank o USB). El conector **BAT** está arriba en la placa principal; el
-  cargador **TP4056** está en la back plate.
-- Algunas powerbanks se **auto-apagan** con poco consumo — usa una que se
-  mantenga encendida.
+- **ESPectro-0** **no tiene batería** → se alimenta por el **USB-C** del ESP32
+  (powerbank o USB). Algunas powerbanks se **auto-apagan** con poco consumo —
+  usa una que se mantenga encendida.
+- **ESPectro-1+** funcionan con una **LiPo 1S** (EEMB LP603449, 1100 mAh, PCM
+  integrado) pegada en la cara exterior de la back plate y enchufada a un
+  cable JST-PH 2.0 macho soldado a la back plate — sin soldar nada en la
+  batería.
+- **La carga** se hace por el **USB-C del propio módulo TP4056** (LED rojo =
+  cargando, azul/verde = cargada), **no** por el USB del ESP32. La carcasa
+  necesita un hueco para ese puerto.
+- **Flasheo:** pon el interruptor POWER en **OFF** antes de flashear por el USB
+  del ESP32 (si no, hay dos reguladores en la misma línea de 3,3 V).
+- El firmware upstream **no mide la batería** (no hay lectura ADC; el HID
+  Bluetooth anuncia un 100 % fijo). Un divisor de tensión a un pin ADC libre
+  es una mejora prevista para ESPectro.
 
 ---
 
