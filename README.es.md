@@ -44,27 +44,66 @@ Un dispositivo DIY multifunción de pentesting basado en el firmware [ESP-HACK](
 - [x] Cableado y pinouts documentados ([Notas de montaje](docs/ASSEMBLY-NOTES.es.md))
 - [ ] Carcasa / case 3D
 - [ ] Fotos finales del dispositivo montado
-- [ ] Montar las unidades restantes (separar por el V-score + apilar)
+
+**ESPectro-1** (primera unidad compacta, apilada) — placa principal funcionando:
+
+- [x] Separada por el V-score: placa principal y back plate
+- [x] Botones, módulo microSD probado, zócalo del CC1101 y ESP32 soldados directamente
+- [x] Firmware flasheado; OLED, botones, microSD y SubGHz probados en vivo
+- [x] Cables de batería (BAT) soldados y comprobados
+- [ ] OLED soldada (tras aislar con kapton)
+- [ ] Emisor / receptor IR (componentes sueltos)
+- [ ] Back plate: regulador AP2112K, interruptor, cargador TP4056, conector de batería
+- [ ] Apilado con separadores + batería LiPo
+- [ ] Carcasa compacta (OpenSCAD paramétrico)
+
+**ESPectro-2 / 3 / 4** — pendientes (una de las placas espera a que se sustituya un módulo microSD defectuoso).
 
 ## Lista de materiales
 
-Componentes para **una** unidad de **ESPectro** montada, con enlace de compra.
-_(Precios aproximados, IVA incluido; envío y herramientas de soldadura no incluidos.)_
+Componentes para **una** unidad compacta de **ESPectro** con batería (de ESPectro-1 en adelante), con enlace de compra.
+_(Precios aproximados, IVA incluido; envío y herramientas de soldadura no incluidos. "—" = precio pendiente de añadir.)_
+
+### Placa principal
 
 | Uds | Componente | Compra | Precio aprox. unidad |
 | --- | --- | --- | --- |
 | 1 | PCB a medida — diseño de referencia oficial de ESP-HACK | [JLCPCB](https://jlcpcb.com/) | 4,31 € |
-| 1 | ESP32 Dev Kit (WROOM-32, 38 pines) — AZDelivery | [Amazon.es](https://www.amazon.es/dp/B0DHY22H5B) | 15,04 € |
+| 1 | ESP32 Dev Kit, **38 pines, ancho (~28 mm)**, WROOM-32, USB-C, CP2102 — Diymore | [Amazon.es](https://www.amazon.es/dp/B0D9BSKR16) | — |
 | 1 | Módulo RF CC1101 433 MHz — ICQUANZX | [Amazon.es](https://www.amazon.es/dp/B07YX92NMP) | 8,99 € |
 | 1 | Pantalla OLED 1.3" (SH1106, I²C) — ½ de un pack de 2 | [Amazon.es](https://www.amazon.es/dp/B0DFCKSWH9) | ≈6,00 € |
 | 4 | Botones táctiles 6×6 mm, **2 pines SMD** — 4 de un pack de 20 | [AliExpress](https://es.aliexpress.com/item/4000678658427.html) | ≈0,44 € |
 | 1 | Módulo microSD **3.3V** (mini, pinout `3V3·CS·MOSI·CLK·MISO·GND`) — Create idea, 1 de un pack de 10 | [Amazon.es](https://www.amazon.es/dp/B0DRXBF5RW) | ≈1,40 € |
-| 1 | Kit emisor/receptor IR, 38 kHz (940 nm) | [Bricogeek](https://tienda.bricogeek.com/sensores-luz-infrarrojos/2122-kit-emisor-y-receptor-ir-38khz-940nm.html) | 2,80 € |
-| ~2 tiras | Tiras de pines **hembra** 2,54 mm — cortadas a medida por módulo | [Amazon.es](https://www.amazon.es/ANGEEK-Single-Breakable-Connector-Arduino/dp/B07XXXNH9V) | ≈0,48 € |
+| 1 + 1 | Receptor IR **VS1838B** + LED IR **940 nm 5 mm** (componentes sueltos) — kit EMSea 20+20 | [Amazon.es](https://www.amazon.es/dp/B0CN8KPVQM) | — |
+| 1 | Resistencia 100–220 Ω, ¼ W (en serie con el LED IR) — de un surtido | [Amazon.es](https://www.amazon.es/dp/B09LRWR4D2) | — |
+| 2 × 4 pines | Tira de pines **hembra** 2,54 mm (zócalo del CC1101) | [Amazon.es](https://www.amazon.es/ANGEEK-Single-Breakable-Connector-Arduino/dp/B07XXXNH9V) | ≈0,48 € |
 
-**Coste aprox. por unidad: ≈ 39,46 €** _(sin envío ni herramientas de soldadura)._
+### Back plate (alimentación)
 
-> ⚠️ **Nota sobre el módulo microSD:** esta placa necesita el módulo **mini de 3.3 V** con el orden de pines `3V3 · CS · MOSI · CLK · MISO · GND` (VCC y GND en extremos opuestos). El típico adaptador grande "Micro SD Card Adapter" (orden `CS·SCK·MOSI·MISO·VCC·GND`, con conversor de nivel de 5 V) **no** encaja en este footprint.
+| Uds | Componente | Compra | Precio aprox. unidad |
+| --- | --- | --- | --- |
+| 1 | Módulo cargador TP4056, USB-C, **con protección** (pads OUT± / B±) — StarMaker | [Amazon.es](https://www.amazon.es/dp/B0D9TSG6VB) | — |
+| 1 | Regulador LDO AP2112K-3.3TRG1, SOT-23-5 (chip marcado **G3P**) | AliExpress (lote de 10) | — |
+| 1 | Interruptor deslizante SPDT, 3 pines, 2,54 mm, palanca lateral | _pendiente de elegir_ | — |
+| 1 | Batería LiPo 1S **EEMB LP603449**, 3,7 V 1100 mAh, PCM integrado, conector JST-PH 2.0 — ¼ de un pack de 4 | [Amazon.es](https://www.amazon.es/s?k=EEMB+LP603449) | ≈6,50 € |
+| 1 | Cable JST-PH 2.0 2 pines **macho**, 10 cm, 22 AWG — 1 de un pack de 40+40 | [Amazon.es](https://www.amazon.es/dp/B0G5Y61VP3) | ≈0,21 € |
+| 4 + 8 | Separadores de latón M2 hembra-hembra 15 mm + tornillos M2×4 | _pendiente de elegir_ | — |
+
+### Consumibles (compartidos entre unidades)
+
+Cinta kapton 10 mm · cinta de doble cara de espuma de 1 mm (apoyo de la OLED) · cinta de doble cara fina PET (3M 9088, para fijar la batería) · estaño sin plomo de 0,8 mm con núcleo de flux · alcohol isopropílico 99 % (limpieza de flux).
+
+> ⚠️ **Nota sobre el módulo microSD:** esta placa necesita el módulo **mini de 3.3 V** con el orden de pines `3V3 · CS · MOSI · CLK · MISO · GND` (VCC y GND en extremos opuestos). El típico adaptador grande "Micro SD Card Adapter" (orden `CS·SCK·MOSI·MISO·VCC·GND`, con conversor de nivel de 5 V) **no** encaja en este footprint. **Prueba cada módulo antes de soldarlo** — ver las [Notas de montaje](docs/ASSEMBLY-NOTES.es.md).
+
+> ⚠️ **Nota sobre el ESP32:** solo encaja el DevKit de 38 pines **ancho** (filas de pines a ~25 mm). Las placas "narrow" de 38 pines (~25,5 mm de ancho, filas a ~22,5 mm) **no** encajan.
+
+> ⚠️ **Nota sobre la batería:** tiene que medir ≤ ~35 mm de ancho y ≈ 6 mm de grosor para caber detrás de la back plate. Comprueba el **número de modelo** en la ficha técnica, no solo el título (un anuncio titulado "503449" era en realidad una **603449** de 6,3 mm). La polaridad de los conectores JST-PH no está estandarizada — **mídela** (rojo = +) antes de conectar.
+
+<details>
+<summary>Diferencias de ESPectro-0 (prototipo)</summary>
+
+ESPectro-0 usa un ESP32 Dev Kit de AZDelivery ([B0DHY22H5B](https://www.amazon.es/dp/B0DHY22H5B), 15,04 €, ya no disponible), **módulos** emisor/receptor IR ([Bricogeek](https://tienda.bricogeek.com/sensores-luz-infrarrojos/2122-kit-emisor-y-receptor-ir-38khz-940nm.html), 2,80 €) y no lleva batería (se alimenta por USB-C). Coste aprox.: ≈ 39,46 €.
+</details>
 
 ## Guía de cableado
 
