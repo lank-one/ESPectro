@@ -84,12 +84,12 @@ _(Approximate prices, VAT included; shipping and soldering tools not included. "
 | --- | --- | --- | --- |
 | 1 | TP4056 charger module, USB-C, **with protection** (OUT± / B± pads) — StarMaker, 1 of a 5-pack | [Amazon.es](https://www.amazon.es/dp/B0D9TSG6VB) | ≈€1.40 |
 | 1 | AP2112K-3.3TRG1 LDO regulator, SOT-23-5 — MSKSEMI, the exact part in the reference PCB design (LCSC C22365427) | [LCSC](https://www.lcsc.com/product-detail/C22365427.html) | ≈€0.08 _(+ shipping/import fees from LCSC)_ |
-| 1 | Slide switch SPDT, 3 pins, 2.54 mm, side lever | _to be selected_ | — |
+| 1 | Mini slide switch SPDT, 3 pins (on the POWER pads, or wired to the case wall) — 1 of a VEXUNGA 80-piece kit (8 types) | [Amazon.es](https://www.amazon.es/dp/B0FG2TSLFC) | ≈€0.13 |
 | 1 | LiPo 1S battery **EEMB LP603449**, 3.7 V 1100 mAh, built-in PCM, JST-PH 2.0 plug — ¼ of a 4-pack | [Amazon.es](https://www.amazon.es/s?k=EEMB+LP603449) | ≈€6.50 |
 | 1 | JST-PH 2.0 2-pin **male** cable, 10 cm, 22 AWG — 1 of a 40+40 pack | [Amazon.es](https://www.amazon.es/dp/B0G5Y61VP3) | ≈€0.21 |
 | 4 + 8 | 15 mm spacers **3D-printed in PETG** (design coming) + M2×4 countersunk screws | — | — |
 
-**Approx. cost per unit: ≈ €37.11** _(main board ≈ €28.92 + power ≈ €8.19; excludes the switch and standoffs — still to be priced — plus shipping, consumables and tools)._
+**Approx. cost per unit: ≈ €37.24** _(main board ≈ €28.92 + power ≈ €8.32; excludes shipping/import fees, the printed spacers, consumables and tools)._
 
 ### Consumables (shared across units)
 
