@@ -42,6 +42,7 @@ Un dispositivo DIY multifunción de pentesting basado en el firmware [ESP-HACK](
 - [x] Firmware compilado y flasheado (fork ESPectro, entorno SH1106)
 - [x] Todos los módulos cableados y probados: OLED, Wi-Fi, BT, microSD, CC1101 (SubGHz), IR TX/RX
 - [x] Cableado y pinouts documentados ([Notas de montaje](docs/ASSEMBLY-NOTES.es.md))
+- [x] **Hunt — reconocimiento BLE pasivo:** escáner, Fox Hunt (rastreo por RSSI) y detección multimarca de rastreadores (AirTag, Tile, SmartTag, Google FMD, Chipolo, Pebblebee, DULT…)
 - [ ] Carcasa / case 3D
 - [ ] Fotos finales del dispositivo montado
 
@@ -182,6 +183,18 @@ Las placas se pidieron a través de **JLCPCB**, con una llegada estimada de **7 
 > **Nota sobre la reutilización:** los archivos Gerber no son un diseño propio de este repositorio — pertenecen al proyecto original ESP-HACK. Si los incorporas a tu propio repo en lugar de solo enlazar a la fuente, mantén la atribución original y revisa la licencia del repositorio original antes de redistribuirlos.
 
 📄 **Notas de montaje completas:** [Notas de montaje (ES)](docs/ASSEMBLY-NOTES.es.md) · [Assembly Notes (EN)](docs/ASSEMBLY-NOTES.md)
+
+## Hunt — Reconocimiento BLE
+
+Una sección del menú principal (icono de zorro) que convierte ESPectro en una herramienta **pasiva** de reconocimiento Bluetooth LE:
+
+- **Escáner BLE** — lista los dispositivos BLE cercanos por señal, con company ID, service UUIDs y una etiqueta de clasificación automática.
+- **Fox Hunt** — elige un dispositivo y localízalo por RSSI (lectura grande, barra de proximidad, tendencia CALIENTE/FRÍO).
+- **Detección de rastreadores** — marca AirTag/Find My, Tile, Samsung SmartTag, Google Find My Device, Chipolo, Pebblebee, el estándar anti-stalking genérico DULT, Flipper Zero y cámaras Flock Safety.
+
+> **⚠️ Solo escucha.** Hunt nunca transmite; las etiquetas son pistas, no pruebas (los anuncios BLE no están autenticados). Para barridos anti-stalking defensivos y aprendizaje, no para rastrear personas.
+
+📄 Detalles completos: [docs/BLE-HUNT.es.md](docs/BLE-HUNT.es.md)
 
 ## Instalación del firmware
 
