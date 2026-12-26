@@ -5,8 +5,8 @@
 #include "CONFIG.h"
 #include "interface/interface.h"
 
-#define SETTINGS_MENU_ITEM_COUNT 5
-static const char* settingsMenuItems[] = {"Interface", "Restart", "Reset", "Update", "About"};
+#define SETTINGS_MENU_ITEM_COUNT 6
+static const char* settingsMenuItems[] = {"Interface", "Restart", "Reset", "Update", "Companion", "About"};
 
 static const unsigned char PROGMEM image_ESPectroAbout_bits[] = {
   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00,

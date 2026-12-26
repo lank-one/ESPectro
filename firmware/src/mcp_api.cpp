@@ -101,8 +101,9 @@ static const char* authStr(int a){
 }
 
 static void cmdWifiScan(Print& out){
-  WiFi.mode(WIFI_STA);
-  WiFi.disconnect();
+  bool apActive = (WiFi.getMode() & WIFI_MODE_AP) != 0;   // ¿Companion AP levantado?
+  WiFi.mode(apActive ? WIFI_AP_STA : WIFI_STA);           // conserva el AP si está activo
+  if(!apActive) WiFi.disconnect();
   int n = WiFi.scanNetworks();          // bloqueante ~2-4 s
   JsonDocument res;
   res["ok"]=true; res["cmd"]="wifi_scan"; res["count"]=(n<0?0:n);
@@ -117,7 +118,8 @@ static void cmdWifiScan(Print& out){
   }
   serializeJson(res,out); out.println();
   WiFi.scanDelete();
-  WiFi.mode(WIFI_OFF);
+  if(apActive) WiFi.mode(WIFI_AP);   // suelta el STA, deja solo el AP
+  else         WiFi.mode(WIFI_OFF);  // comportamiento original (USB)
 }
 
 /* --- ble_track: sigue el RSSI de una MAC (Fox Hunt por IA) --- */

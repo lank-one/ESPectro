@@ -7,6 +7,7 @@
 #include "Explorer.h"
 #include "interface/interface.h"
 #include "menu/settings.h"
+#include "mcp_ap.h"
 
 extern DisplayType display;
 extern GButton buttonUp;
@@ -32,7 +33,7 @@ extern void resetActivityTimer();
 extern bool saveBootLogoPath(const String& path);
 extern char bootLogoPath[];
 
-enum SettingsDetail : byte { SETTINGS_NONE, SETTINGS_INTERFACE, SETTINGS_COLOR, SETTINGS_STANDBY, SETTINGS_UPDATE, SETTINGS_ABOUT, SETTINGS_BOOT };
+enum SettingsDetail : byte { SETTINGS_NONE, SETTINGS_INTERFACE, SETTINGS_COLOR, SETTINGS_STANDBY, SETTINGS_UPDATE, SETTINGS_ABOUT, SETTINGS_BOOT, SETTINGS_COMPANION };
 enum InterfaceDetail : byte { INTERFACE_ROOT, INTERFACE_MENU, INTERFACE_BOOT };
 
 static SettingsDetail currentDetail = SETTINGS_NONE;
@@ -397,6 +398,42 @@ void handleAboutDetail(bool okClick, bool backClick) {
   }
 }
 
+static bool companionNeedRedraw = true;
+
+void renderCompanionSetting() {
+  companionNeedRedraw = false;
+  display.clearDisplay();
+  display.setTextColor(1);
+  display.setTextWrap(false);
+
+  display.setTextSize(1);
+  display.setCursor(2, 2);
+  display.print("Companion AP");
+  display.drawFastHLine(0, 12, 128, 1);
+
+  display.setCursor(2, 18);
+  display.print("Red:  "); display.print(mcpApSsid());
+  display.setCursor(2, 30);
+  display.print("Pass: "); display.print(mcpApPass());
+  display.setCursor(2, 42);
+  display.print("http://"); display.print(mcpApIp());
+
+  display.setCursor(2, 56);
+  display.print("BACK = apagar AP");
+  display.display();
+}
+
+void handleCompanionDetail(bool okClick, bool backClick) {
+  (void)okClick;
+  if (companionNeedRedraw) {
+    renderCompanionSetting();
+  }
+  if (backClick) {
+    mcpApStop();
+    exitSettingsDetail();
+  }
+}
+
 void handleStandbyDetail(bool upPress, bool downPress, bool okClick, bool backClick) {
   if (standbyNeedRedraw) {
     renderStandbySetting(standbySelectionIndex);
@@ -444,6 +481,15 @@ void enterSettingsDetail(byte menuIndex) {
     ExplorerLoad(updateExplorer, updateExplorerCfg);
     ExplorerDraw(updateExplorer, display);
   } else if (menuIndex == 4) {
+    if (!mcpApStart()) {
+      currentDetail = SETTINGS_NONE;
+      displaySettingsMenu(display, settingsMenuIndex);
+      return;
+    }
+    currentDetail = SETTINGS_COMPANION;
+    companionNeedRedraw = true;
+    renderCompanionSetting();
+  } else if (menuIndex == 5) {
     currentDetail = SETTINGS_ABOUT;
     aboutNeedRedraw = true;
     renderAboutSetting();
@@ -522,7 +568,7 @@ void handleSettingsSubmenu() {
   static MenuButtonState upHeld;
   static MenuButtonState downHeld;
   const bool isListSettingsSubmenu =
-    submenu == 1 && currentDetail != SETTINGS_UPDATE && currentDetail != SETTINGS_ABOUT;
+    submenu == 1 && currentDetail != SETTINGS_UPDATE && currentDetail != SETTINGS_ABOUT && currentDetail != SETTINGS_COMPANION;
   const unsigned long repeatDelayMs =
     getMenuSubmenuRepeatDelay(isListSettingsSubmenu);
   bool upPress = isMenuButtonPress(BUTTON_UP, upHeld, repeatDelayMs);
@@ -549,6 +595,9 @@ void handleSettingsSubmenu() {
     return;
   } else if (currentDetail == SETTINGS_ABOUT) {
     handleAboutDetail(okClick, backClick);
+    return;
+  } else if (currentDetail == SETTINGS_COMPANION) {
+    handleCompanionDetail(okClick, backClick);
     return;
   }
 

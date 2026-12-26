@@ -20,6 +20,7 @@
 #include "ble_scan.h"
 #include "mcp_api.h"
 #include "mcp_wifi.h"
+#include "mcp_ap.h"
 
 void handleWiFiSubmenu();
 void handleBluetoothSubmenu();
@@ -781,6 +782,7 @@ void loop() {
   buttonBack.tick();
   mcpApiTick();
   mcpWifiTick();
+  mcpApTick();
 
   bool anyPress = buttonUp.isPress() || buttonDown.isPress() || buttonOK.isPress() || buttonBack.isPress();
   if (anyPress && !inStandby) {
