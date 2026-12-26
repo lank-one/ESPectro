@@ -29,6 +29,7 @@ Un dispositivo DIY multifunción de pentesting basado en el firmware [ESP-HACK](
 - [Lista de materiales](#lista-de-materiales)
 - [Guía de cableado](#guía-de-cableado)
 - [Problemas conocidos y decisiones de diseño](#problemas-conocidos-y-decisiones-de-diseño)
+- [MCP — Control por lenguaje natural](#mcp--control-por-lenguaje-natural-local-first)
 - [Instalación del firmware](#instalación-del-firmware)
 - [Aviso legal](#aviso-legal)
 - [Créditos](#créditos)
@@ -195,6 +196,23 @@ Una sección del menú principal (icono de zorro) que convierte ESPectro en una 
 > **⚠️ Solo escucha.** Hunt nunca transmite; las etiquetas son pistas, no pruebas (los anuncios BLE no están autenticados). Para barridos anti-stalking defensivos y aprendizaje, no para rastrear personas.
 
 📄 Detalles completos: [docs/BLE-HUNT.es.md](docs/BLE-HUNT.es.md)
+
+## MCP — Control por lenguaje natural (local-first)
+
+El firmware expone una pequeña API de comandos JSON (un único despachador sobre
+**USB** hoy; Wi-Fi / SoftAP en camino) para que un asistente de IA pueda pilotar
+el dispositivo en lenguaje natural — todo autoalojado, sin nube. Capacidades
+actuales:
+
+- `ping` — comprobación de dispositivo / firmware
+- `ble_scan`, `ble_track` — el escáner Hunt y el Fox Hunt, expuestos a la IA
+- `wifi_scan` — redes 2.4 GHz cercanas (SSID, BSSID, RSSI, canal, cifrado)
+- `ir_list`, `ir_send`, `ir_read`, `ir_tvbgone` — infrarrojos desde la SD
+  **(beta — sin probar en campo todavía)**
+
+El servidor MCP de acompañamiento y su guía llegarán en una versión posterior.
+Todo lo anterior es **de reconocimiento y pasivo**, sujeto al
+[Aviso legal](#aviso-legal) de más abajo.
 
 ## Instalación del firmware
 

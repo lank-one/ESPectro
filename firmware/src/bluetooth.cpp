@@ -13,7 +13,9 @@
 #include "menu/bluetooth.h"
 #include "ble_spam.h"
 #include "menu/subghz.h"
+#include "ble_scan.h"
 
+static bool inBleScan = false;
 extern DisplayType display;
 extern GButton buttonUp;
 extern GButton buttonDown;
@@ -1023,6 +1025,18 @@ void handleBluetoothSubmenu() {
   buttonOK.tick();
   buttonBack.tick();
 
+  if (inBleScan) {
+  if (!bleScanTick()) {               // BACK -> salir
+    bleScanStop();
+    NimBLEDevice::deinit(true);
+    inBleScan = false;
+    display.clearDisplay();
+    displayBluetoothMenu(display, bluetoothMenuIndex);
+    display.display();
+  }
+  return;
+}
+
   static bool explorerLoaded = false;
   static std::vector<String> execLogs;
   static int execLogTop = 0;
@@ -1563,6 +1577,13 @@ void handleBluetoothSubmenu() {
           lastMouseReady = false;
           displayMousePairScreen(false, false, "");
           Serial.println(F("[Mouse] Entered Mouse menu"));
+        } else if (bluetoothMenuIndex == 3) {        // <-- NUEVO: Scan
+          if (gBleInited) stopBLE();
+          NimBLEDevice::init(bleDeviceName);
+          inSpamMenu = false;
+          inBleScan = true;
+          bleScanStart();
+          Serial.println(F("[Bluetooth] Entered BLE Scan"));
         } else {
           if (gBleInited) {
             stopBLE();

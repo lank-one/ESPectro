@@ -2217,3 +2217,129 @@ void handleIRSubmenu() {
     }
   }
 }
+
+// ===================== Puente IR para el MCP =====================
+static bool mcpIrReady = false;
+
+void mcpIrInit() {
+  if (mcpIrReady) return;
+  irsend.begin();
+  pinMode(IR_RECIVER, INPUT);
+  mcpIrReady = true;
+}
+
+static void jsonEscapeTo(Print& out, const String& s) {
+  for (uint16_t i = 0; i < s.length(); i++) {
+    char c = s[i];
+    if (c == '"' || c == '\\') { out.print('\\'); out.print(c); }
+    else if (c == '\n') out.print("\\n");
+    else if (c == '\r') { }
+    else out.print(c);
+  }
+}
+
+void mcpIrList(const String& dir, const String& file, Print& out) {
+  String d = dir.length() ? dir : String("/infrared");
+  if (file.length()) {
+    File f = SD.open(d + "/" + file, FILE_READ);
+    if (!f) { out.println("{\"ok\":false,\"cmd\":\"ir_list\",\"error\":\"open_failed\"}"); return; }
+    out.print("{\"ok\":true,\"cmd\":\"ir_list\",\"file\":\""); jsonEscapeTo(out, file);
+    out.print("\",\"signals\":[");
+    bool first = true; int idx = 0;
+    while (f.available()) {
+      String line = f.readStringUntil('\n'); line.trim();
+      if (!line.startsWith("name:")) continue;
+      String name = line.substring(5); name.trim();
+      if (!first) out.print(","); first = false;
+      out.print("{\"i\":"); out.print(idx); out.print(",\"name\":\"");
+      jsonEscapeTo(out, name); out.print("\"}");
+      idx++;
+    }
+    f.close();
+    out.println("]}");
+    return;
+  }
+  File dh = SD.open(d);
+  if (!dh) { out.println("{\"ok\":false,\"cmd\":\"ir_list\",\"error\":\"open_failed\"}"); return; }
+  out.print("{\"ok\":true,\"cmd\":\"ir_list\",\"dir\":\""); jsonEscapeTo(out, d);
+  out.print("\",\"files\":[");
+  bool first = true;
+  while (true) {
+    File e = dh.openNextFile();
+    if (!e) break;
+    String n = e.name(); bool isDir = e.isDirectory(); e.close();
+    if (isDir || !n.endsWith(".ir")) continue;
+    int slash = n.lastIndexOf('/'); if (slash >= 0) n = n.substring(slash + 1);
+    if (!first) out.print(","); first = false;
+    out.print("\""); jsonEscapeTo(out, n); out.print("\"");
+  }
+  dh.close();
+  out.println("]}");
+}
+
+bool mcpIrSend(const String& dir, const String& file, const String& name, int index, Print& out) {
+  mcpIrInit();
+  irExplorer.currentDir = dir.length() ? dir : String("/infrared");
+  int idx = index;
+  if (idx < 0 && name.length()) {
+    File f = SD.open(irExplorer.currentDir + "/" + file, FILE_READ);
+    if (!f) { out.println("{\"ok\":false,\"cmd\":\"ir_send\",\"error\":\"open_failed\"}"); return false; }
+    int i = -1;
+    while (f.available()) {
+      String line = f.readStringUntil('\n'); line.trim();
+      if (!line.startsWith("name:")) continue;
+      i++;
+      String n = line.substring(5); n.trim();
+      if (n.equalsIgnoreCase(name)) { idx = i; break; }
+    }
+    f.close();
+    if (idx < 0) { out.println("{\"ok\":false,\"cmd\":\"ir_send\",\"error\":\"name_not_found\"}"); return false; }
+  }
+  if (idx < 0) { out.println("{\"ok\":false,\"cmd\":\"ir_send\",\"error\":\"no_index_or_name\"}"); return false; }
+  bool ok = sendIRSignal(file, idx);
+  out.print("{\"ok\":"); out.print(ok ? "true" : "false");
+  out.print(",\"cmd\":\"ir_send\",\"file\":\""); jsonEscapeTo(out, file);
+  out.print("\",\"index\":"); out.print(idx); out.println("}");
+  return ok;
+}
+
+void mcpIrRead(uint32_t timeoutMs, Print& out) {
+  mcpIrInit();
+  irrecv.enableIRIn();
+  uint32_t start = millis();
+  bool got = false;
+  while (millis() - start < timeoutMs) {
+    if (irrecv.decode(&results)) {
+      if (results.repeat) { irrecv.resume(); continue; }
+      got = true; break;
+    }
+    delay(10); yield();
+  }
+  if (!got) { irrecv.disableIRIn(); out.println("{\"ok\":false,\"cmd\":\"ir_read\",\"error\":\"timeout\"}"); return; }
+  String proto = (results.decode_type == decode_type_t::UNKNOWN)
+                   ? String("RAW")
+                   : typeToString(results.decode_type, results.repeat);
+  out.print("{\"ok\":true,\"cmd\":\"ir_read\",\"protocol\":\""); jsonEscapeTo(out, proto);
+  out.print("\",\"bits\":"); out.print(results.bits);
+  if (results.decode_type != decode_type_t::UNKNOWN) {
+    out.print(",\"address\":\""); out.print(uint32ToString(results.address));
+    out.print("\",\"command\":\""); out.print(uint32ToString(results.command));
+    out.print("\",\"value\":\""); out.print(uint64ToByteString(results.value));
+    out.print("\"");
+  } else {
+    out.print(",\"raw\":\""); out.print(parseRawSignal()); out.print("\"");
+  }
+  out.println("}");
+  irrecv.resume();
+  irrecv.disableIRIn();
+}
+
+void mcpIrTvBGone(Print& out) {
+  mcpIrInit();
+  irAbortRequested = false;
+  resetTvbgState();
+  uint16_t sent = 0;
+  while (sendNextTvbgCode()) { sent++; delay(TVBG_CODE_DELAY_MS); yield(); }
+  out.print("{\"ok\":true,\"cmd\":\"ir_tvbgone\",\"sent\":"); out.print(sent);
+  out.print(",\"total\":"); out.print(tvbg.totalCount); out.println("}");
+}

@@ -16,6 +16,10 @@
 #include "menu/games.h"
 #include "menu/settings.h"
 #include "Explorer.h"
+#include <NimBLEDevice.h>
+#include "ble_scan.h"
+#include "mcp_api.h"
+#include "mcp_wifi.h"
 
 void handleWiFiSubmenu();
 void handleBluetoothSubmenu();
@@ -23,6 +27,7 @@ void handleIRSubmenu();
 void handleGPIOSubmenu();
 void handleGamesSubmenu();
 void handleSettingsSubmenu();
+void handleHuntSubmenu();
 void resetGPIOConfigToDefaults();
 void saveConfig();
 void loadConfig();
@@ -43,7 +48,7 @@ static bool sdSetupComplete = false;
 static unsigned long lastSDHealthCheckMs = 0;
 static bool sdInitDismissed = false;
 
-const char* menuItems[] = {"WiFi", "Bluetooth", "SubGHz", "Infrared", "Games", "Settings"};
+const char* menuItems[] = {"WiFi", "Bluetooth", "SubGHz", "Infrared", "Hunt", "Games", "Settings"};
 byte currentMenu = 0;
 bool inMenu = true;
 
@@ -115,12 +120,14 @@ static void onSDCardReady() {
   createSDDirectories();
   loadConfig();
   ensureDefaultBootLogoFile();
+  mcpApiBegin();
+  mcpWifiBegin();
   sdSetupComplete = true;
 }
 
 static bool tryInitSDCard() {
   sdSPI.begin(SD_CLK, SD_MISO, SD_MOSI);
-  sdSPI.setFrequency(4000000);
+  sdSPI.setFrequency(1000000);
   sdCardReady = SD.begin(SD_CS, sdSPI);
   if (sdCardReady) {
     onSDCardReady();
@@ -149,7 +156,7 @@ static bool isMountedSDCardHealthy() {
 
   SD.end();
   sdSPI.begin(SD_CLK, SD_MISO, SD_MOSI);
-  sdSPI.setFrequency(4000000);
+  sdSPI.setFrequency(1000000);
   if (SD.begin(SD_CS, sdSPI)) return true;
 
   sdCardReady = false;
@@ -682,6 +689,89 @@ void setup() {
   lastActivityTime = millis();
 }
 
+// ===== HUNT (Incremento 3: Fox Hunt — rastreo por RSSI) =====
+static byte  huntState = 0;        // 0 = lista, 1 = rastreando objetivo
+static char  huntTarget[18] = {0};
+static float huntRssiSmooth = -100.0f;
+static float huntRssiRef    = -100.0f;
+static uint32_t huntLastDraw = 0;
+
+static void huntDrawTracking() {
+  int  rssi = bleScanRssiOf(huntTarget);
+  bool seen = (rssi > -127);
+
+  if (seen) huntRssiSmooth = huntRssiSmooth * 0.7f + rssi * 0.3f;   // suavizado
+
+  const char* trend = "--";
+  if (seen) {
+    float d = huntRssiSmooth - huntRssiRef;
+    if (d > 1.5f)       trend = "CALIENTE";   // te acercas
+    else if (d < -1.5f) trend = "FRIO";       // te alejas
+    huntRssiRef = huntRssiRef * 0.85f + huntRssiSmooth * 0.15f;     // referencia lenta
+  }
+
+  int bar = 0;                                 // proximidad: -90..-40 dBm -> 0..100%
+  if (seen) {
+    bar = (int)((huntRssiSmooth + 90.0f) * 100.0f / 50.0f);
+    if (bar < 0)   bar = 0;
+    if (bar > 100) bar = 100;
+  }
+
+  display.clearDisplay();
+  display.setTextColor(SH110X_WHITE);
+  display.setTextSize(1);
+  display.setCursor(0, 0);
+  display.print(F("FOX HUNT "));
+  display.print(huntTarget + 12);              // cola de la MAC ("EE:FF")
+
+  if (!seen) {
+    display.setTextSize(2);
+    display.setCursor(16, 28);
+    display.print(F("BUSCANDO"));
+  } else {
+    display.setTextSize(3);                     // RSSI gigante
+    display.setCursor(22, 13);
+    display.print((int)huntRssiSmooth);
+    display.drawRect(4, 40, 120, 12, SH110X_WHITE);   // barra de proximidad
+    int w = bar * 116 / 100;
+    display.fillRect(6, 42, w, 8, SH110X_WHITE);
+    display.setTextSize(1);
+    display.setCursor(4, 55);
+    display.print(trend);
+  }
+  display.display();
+}
+
+void handleHuntSubmenu() {
+  if (huntState == 0) {                       // --- LISTA ---
+    bool stay = bleScanTick();
+    char sel[18];
+    if (bleScanConsumeSelection(sel)) {       // objetivo elegido con OK
+      strncpy(huntTarget, sel, sizeof(huntTarget) - 1);
+      huntTarget[sizeof(huntTarget) - 1] = '\0';
+      huntState = 1;
+      int r = bleScanRssiOf(huntTarget);
+      huntRssiSmooth = (r > -127) ? r : -100.0f;
+      huntRssiRef = huntRssiSmooth;
+      huntLastDraw = 0;
+      return;
+    }
+    if (!stay) {                              // BACK en la lista -> salir de Hunt
+      bleScanStop();
+      NimBLEDevice::deinit(true);
+      display.clearDisplay();
+      returnToMainMenu();
+      display.display();
+    }
+  } else {                                    // --- RASTREO (Fox Hunt) ---
+    if (buttonBack.isClick()) { huntState = 0; return; }  // Back -> vuelve a la lista
+    if (millis() - huntLastDraw >= 150) {
+      huntLastDraw = millis();
+      huntDrawTracking();
+    }
+  }
+}
+
 void loop() {
   static MenuButtonState upHeld;
   static MenuButtonState downHeld;
@@ -689,6 +779,8 @@ void loop() {
   buttonDown.tick();
   buttonOK.tick();
   buttonBack.tick();
+  mcpApiTick();
+  mcpWifiTick();
 
   bool anyPress = buttonUp.isPress() || buttonDown.isPress() || buttonOK.isPress() || buttonBack.isPress();
   if (anyPress && !inStandby) {
@@ -747,10 +839,14 @@ void loop() {
       } else if (currentMenu == 3) {
         irMenuIndex = 0;
         displayIRMenu(display, irMenuIndex);
-      } else if (currentMenu == 4) {
+  } else if (currentMenu == 4) {   // Hunt
+        if (!NimBLEDevice::isInitialized()) NimBLEDevice::init(bleDeviceName);
+        huntState = 0;
+        bleScanStart();
+      } else if (currentMenu == 5) {   // Games
         gamesMenuIndex = 0;
         displayGamesMenu(display, gamesMenuIndex);
-      } else if (currentMenu == 5) {
+      } else if (currentMenu == 6) {   // Settings
         settingsMenuIndex = 0;
         displaySettingsMenu(display, settingsMenuIndex);
       }
@@ -760,11 +856,13 @@ void loop() {
       handleWiFiSubmenu();
     } else if (currentMenu == 1) {
       handleBluetoothSubmenu();
-        } else if (currentMenu == 3) {
+    } else if (currentMenu == 3) {
       handleIRSubmenu();
     } else if (currentMenu == 4) {
-      handleGamesSubmenu();
+      handleHuntSubmenu();
     } else if (currentMenu == 5) {
+      handleGamesSubmenu();
+    } else if (currentMenu == 6) {
       handleSettingsSubmenu();
     }
   }

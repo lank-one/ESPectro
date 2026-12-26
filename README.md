@@ -29,6 +29,7 @@ A DIY multi-function pentesting device built on the [ESP-HACK](https://github.co
 - [Bill of Materials](#bill-of-materials)
 - [Wiring Guide](#wiring-guide)
 - [Known Issues & Design Decisions](#known-issues--design-decisions)
+- [MCP — Natural-Language Control](#mcp--natural-language-control-local-first)
 - [Firmware Installation](#firmware-installation)
 - [Legal Disclaimer](#legal-disclaimer)
 - [Credits](#credits)
@@ -194,6 +195,22 @@ A top-level menu section (fox icon) that turns ESPectro into a **passive** Bluet
 > **⚠️ Listen-only.** Hunt never transmits; detection tags are hints, not proof (BLE advertisements are unauthenticated). For defensive anti-stalking sweeps and learning, not for tracking people.
 
 📄 Full details: [docs/BLE-HUNT.md](docs/BLE-HUNT.md)
+
+## MCP — Natural-Language Control (local-first)
+
+The firmware exposes a small JSON command API (one shared dispatcher over
+**USB** today; Wi-Fi / SoftAP planned) so an AI assistant can drive the device
+in plain language — fully self-hosted, no cloud required. Current capabilities:
+
+- `ping` — device / firmware check
+- `ble_scan`, `ble_track` — the Hunt scanner and Fox Hunt, exposed to the AI
+- `wifi_scan` — nearby 2.4 GHz networks (SSID, BSSID, RSSI, channel, encryption)
+- `ir_list`, `ir_send`, `ir_read`, `ir_tvbgone` — infrared from the SD card
+  **(beta — not yet field-tested)**
+
+The companion MCP server and its setup guide ship in a later release. Everything
+above is **reconnaissance-focused and passive**, bound by the
+[Legal Disclaimer](#legal-disclaimer) below.
 
 ## Firmware Installation
 
