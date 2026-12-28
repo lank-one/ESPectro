@@ -8,6 +8,7 @@
 #include "mcp_api.h"      // mcpHandleLine
 #include <WiFi.h>
 #include <WebServer.h>
+#include <Update.h>
 
 static WebServer gServer(MCP_AP_PORT);
 static bool gActive = false;
@@ -31,24 +32,27 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ESPectro Companion</title>
 <style>
-  :root{--bg:#0d0d0d;--fg:#f5f500;--mut:#8a8a1a;--card:#161616;--ok:#39ff14;--err:#ff3b3b;}
+  :root{--bg:#0b0b12;--purple:#c02dff;--cyan:#23e3e3;--fg:#ece8f5;--mut:#7d769b;--card:#15121f;--ok:#23e3e3;--err:#ff4d6d;--line:#2a2440;}
   *{box-sizing:border-box;font-family:ui-monospace,Menlo,Consolas,monospace;}
-  body{margin:0;background:var(--bg);color:#e8e8e8;padding:14px;}
-  h1{color:var(--fg);font-size:20px;margin:0 0 2px;letter-spacing:1px;}
+  body{margin:0;background:radial-gradient(900px 380px at 75% -12%,#1c1033 0%,var(--bg) 60%);color:var(--fg);padding:14px;}
+  h1{font-size:20px;margin:0 0 2px;letter-spacing:1px;font-weight:800;}
+  h1 .a{color:var(--purple);} h1 .b{color:var(--cyan);} h1 .c{color:var(--mut);font-weight:400;}
   .sub{color:var(--mut);font-size:12px;margin-bottom:14px;}
+  h3{color:var(--cyan);font-size:12px;letter-spacing:1px;text-transform:uppercase;margin:18px 0 8px;border-top:1px solid var(--line);padding-top:12px;}
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
-  button{flex:1;min-width:90px;background:var(--card);color:var(--fg);
-    border:1px solid var(--fg);border-radius:8px;padding:12px;font-size:15px;cursor:pointer;}
-  button:active{background:var(--fg);color:#000;}
+  button{flex:1;min-width:90px;background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:8px;padding:12px;font-size:15px;cursor:pointer;transition:.12s;}
+  button:active{background:var(--cyan);color:#06121a;box-shadow:0 0 12px var(--cyan);}
+  #otabtn{color:var(--purple);border-color:var(--purple);}
+  #otabtn:active{background:var(--purple);color:#140019;box-shadow:0 0 12px var(--purple);}
   label{font-size:12px;color:var(--mut);}
-  input{width:60px;background:var(--card);color:#e8e8e8;border:1px solid var(--mut);
-    border-radius:6px;padding:8px;font-size:15px;}
+  input[type=number]{width:64px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px;font-size:15px;}
+  input[type=file]{width:100%;color:var(--mut);font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px;}
   #status{font-size:12px;margin:6px 0;color:var(--mut);min-height:16px;}
-  pre{background:var(--card);border:1px solid #333;border-radius:8px;padding:10px;
-    font-size:12px;white-space:pre-wrap;word-break:break-word;max-height:55vh;overflow:auto;}
+  #otamsg{font-size:12px;color:var(--mut);min-height:16px;margin-top:4px;}
+  pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-word;max-height:55vh;overflow:auto;}
 </style></head><body>
-  <h1>ESPectro // Companion</h1>
-  <div class="sub">control de campo &middot; local-first</div>
+  <h1><span class="a">ESP</span><span class="b">ectro</span> <span class="c">// Companion</span></h1>
+  <div class="sub">control de campo &middot; local-first &middot; <span style="color:var(--cyan)">v1.4</span></div>
   <div class="row">
     <button onclick="ping()">Ping</button>
     <button onclick="wifi()">WiFi scan</button>
@@ -59,6 +63,24 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
   </div>
   <div id="status">listo.</div>
   <pre id="out">// resultados aqui</pre>
+  <h3>Firmware (OTA)</h3>
+<input type="file" id="fw">
+<button id="otabtn" onclick="flash()">Actualizar firmware</button>
+<div id="otamsg"></div>
+<script>
+function flash(){
+  var f=document.getElementById('fw').files[0];
+  if(!f){otaOut('Elige un .bin primero');return;}
+  var fd=new FormData(); fd.append('firmware',f,f.name);
+  var x=new XMLHttpRequest();
+  x.open('POST','/update');
+  x.upload.onprogress=function(e){ if(e.lengthComputable) otaOut('Subiendo '+Math.round(e.loaded/e.total*100)+'%'); };
+  x.onload=function(){ otaOut(x.responseText); };
+  x.onerror=function(){ otaOut('Conexión cortada (suele ser el reinicio, es normal si subió al 100%)'); };
+  x.send(fd);
+}
+function otaOut(t){document.getElementById('otamsg').textContent=t;}
+</script>
 <script>
 const out=document.getElementById('out'), st=document.getElementById('status');
 async function cmd(obj){
@@ -97,6 +119,28 @@ static void handleCmd() {
   gServer.send(200, "application/json", cap.s);
 }
 
+// --- OTA (recibe .bin y flashea) ---
+static void handleUpdateDone(){
+  bool ok = !Update.hasError();
+  gServer.sendHeader("Connection","close");
+  gServer.send(200,"application/json",
+    ok ? "{\"ok\":true,\"cmd\":\"ota\",\"msg\":\"flash ok, reiniciando\"}"
+       : "{\"ok\":false,\"cmd\":\"ota\",\"error\":\"fallo al flashear\"}");
+  delay(400);
+  if(ok) ESP.restart();
+}
+
+static void handleUpdateUpload(){
+  HTTPUpload& up = gServer.upload();
+  if(up.status == UPLOAD_FILE_START){
+    if(!Update.begin(UPDATE_SIZE_UNKNOWN)) Update.printError(Serial);
+  } else if(up.status == UPLOAD_FILE_WRITE){
+    if(Update.write(up.buf, up.currentSize) != up.currentSize) Update.printError(Serial);
+  } else if(up.status == UPLOAD_FILE_END){
+    if(!Update.end(true)) Update.printError(Serial);
+  }
+}
+
 /* --- API ----------------------------------------------------------------- */
 bool mcpApStart() {
   if (gActive) return true;
@@ -108,6 +152,7 @@ bool mcpApStart() {
 
   gServer.on("/", HTTP_GET, handleRoot);
   gServer.on("/cmd", HTTP_POST, handleCmd);
+  gServer.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
   gServer.onNotFound(handleRoot);   // cualquier URL -> la pagina (amistoso con el movil)
   gServer.begin();
   gActive = true;
