@@ -9,10 +9,34 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Update.h>
+#include <Preferences.h>
+#include <HTTPUpdate.h>
+#include <WiFiClientSecure.h>
 
 static WebServer gServer(MCP_AP_PORT);
 static bool gActive = false;
 static char gIp[20] = "192.168.4.1";
+
+/* --- Credenciales WiFi STA guardadas en NVS (Fase A OTA pull) ------------- */
+static Preferences gPrefs;
+static String gStaSsid, gStaPass;
+
+static void loadStaCreds() {
+  gPrefs.begin("espectro", true);                 // solo lectura
+  gStaSsid = gPrefs.getString("sta_ssid", "");
+  gStaPass = gPrefs.getString("sta_pass", "");
+  gPrefs.end();
+}
+static void saveStaCreds(const String& ssid, const String& pass) {
+  gPrefs.begin("espectro", false);                // lectura/escritura
+  gPrefs.putString("sta_ssid", ssid);
+  gPrefs.putString("sta_pass", pass);
+  gPrefs.end();
+  gStaSsid = ssid; gStaPass = pass;
+}
+static String jsonEsc(const String& in) {
+  String o; for (size_t i=0;i<in.length();i++){char c=in[i]; if(c=='"'||c=='\\'){o+='\\';} o+=c;} return o;
+}
 
 /* --- Print que captura la respuesta de mcpHandleLine en un String --------- */
 class StringPrint : public Print {
@@ -42,11 +66,12 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
   button{flex:1;min-width:90px;background:var(--card);color:var(--cyan);border:1px solid var(--cyan);border-radius:8px;padding:12px;font-size:15px;cursor:pointer;transition:.12s;}
   button:active{background:var(--cyan);color:#06121a;box-shadow:0 0 12px var(--cyan);}
-  #otabtn{color:var(--purple);border-color:var(--purple);}
-  #otabtn:active{background:var(--purple);color:#140019;box-shadow:0 0 12px var(--purple);}
+  #otabtn,#pullbtn{color:var(--purple);border-color:var(--purple);}
+  #otabtn:active,#pullbtn:active{background:var(--purple);color:#140019;box-shadow:0 0 12px var(--purple);}
   label{font-size:12px;color:var(--mut);}
   input[type=number]{width:64px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px;font-size:15px;}
   input[type=file]{width:100%;color:var(--mut);font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px;}
+  input[type=text],input[type=password]{width:100%;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:10px;font-size:15px;margin-bottom:8px;}
   #status{font-size:12px;margin:6px 0;color:var(--mut);min-height:16px;}
   #otamsg{font-size:12px;color:var(--mut);min-height:16px;margin-top:4px;}
   pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-word;max-height:55vh;overflow:auto;}
@@ -63,6 +88,14 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
   </div>
   <div id="status">listo.</div>
   <pre id="out">// resultados aqui</pre>
+  <h3>Config WiFi</h3>
+  <div class="sub">para actualizar online (OTA desde internet)</div>
+  <input type="text" id="ssid" placeholder="Red WiFi (SSID)">
+  <input type="password" id="wpass" placeholder="Contrase&ntilde;a">
+  <button onclick="saveWifi()">Guardar WiFi</button>
+  <div id="wifimsg" class="sub">&mdash;</div>
+  <button id="pullbtn" onclick="pull()">Buscar actualizaci&oacute;n</button>
+  <div id="pullmsg" class="sub">&mdash;</div>
   <h3>Firmware (OTA)</h3>
 <input type="file" id="fw">
 <button id="otabtn" onclick="flash()">Actualizar firmware</button>
@@ -100,6 +133,10 @@ function render(j){
 function ping(){cmd({cmd:'ping'});}
 function wifi(){cmd({cmd:'wifi_scan'});}
 function ble(){const s=parseInt(document.getElementById('secs').value)||5;cmd({cmd:'ble_scan',secs:s});}
+async function loadWifi(){try{const r=await fetch('/wifi_get');const j=await r.json();document.getElementById('wifimsg').textContent=j.set?('Red guardada: '+j.ssid):'Sin red guardada';if(j.set)document.getElementById('ssid').value=j.ssid;}catch(e){document.getElementById('wifimsg').textContent='';}}
+async function saveWifi(){const ssid=document.getElementById('ssid').value.trim();const pass=document.getElementById('wpass').value;const wm=document.getElementById('wifimsg');if(!ssid){wm.textContent='Pon un SSID';return;}wm.textContent='Guardando...';try{const r=await fetch('/wifi_save',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'ssid='+encodeURIComponent(ssid)+'&pass='+encodeURIComponent(pass)});const j=await r.json();wm.textContent=j.ok?('Guardado: '+ssid):('Error: '+(j.error||''));}catch(e){wm.textContent='error de red';}}
+loadWifi();
+async function pull(){const pm=document.getElementById('pullmsg');pm.textContent='Conectando a WiFi y buscando...';try{const r=await fetch('/ota_pull',{method:'POST'});const j=await r.json();pm.textContent=j.ok?'Actualizando...':('Error: '+(j.error||'')+(j.detail?(' ('+j.detail+')'):''));}catch(e){pm.textContent='Conexi\u00f3n cortada (si encontr\u00f3 update, est\u00e1 reiniciando \u2014 recon\u00e9ctate al AP)';}}
 </script>
 </body></html>)PAGE";
 
@@ -141,9 +178,65 @@ static void handleUpdateUpload(){
   }
 }
 
+/* --- Config WiFi (Fase A) ------------------------------------------------ */
+static void handleWifiGet() {
+  String j = String("{\"set\":") + (gStaSsid.length() ? "true" : "false") +
+             ",\"ssid\":\"" + jsonEsc(gStaSsid) + "\"}";
+  gServer.send(200, "application/json", j);
+}
+static void handleWifiSave() {
+  String ssid = gServer.arg("ssid"); ssid.trim();
+  String pass = gServer.arg("pass");
+  if (ssid.length() == 0) {
+    gServer.send(200, "application/json", "{\"ok\":false,\"error\":\"ssid_vacio\"}");
+    return;
+  }
+  saveStaCreds(ssid, pass);
+  gServer.send(200, "application/json", "{\"ok\":true,\"msg\":\"wifi_guardado\"}");
+}
+
+static void backToAp() {
+  WiFi.disconnect(true);                 // suelta la STA
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(MCP_AP_SSID, MCP_AP_PASS); // re-asegura el AP del Companion
+}
+
+/* --- OTA pull (Fase B): descarga el .bin del ultimo Release y flashea ----- */
+static void handleOtaPull() {
+  if (gStaSsid.length() == 0) {
+    gServer.send(200, "application/json", "{\"ok\":false,\"error\":\"sin_wifi\"}");
+    return;
+  }
+  WiFi.mode(WIFI_AP_STA);                 // mantiene el AP y ademas conecta como STA
+  WiFi.begin(gStaSsid.c_str(), gStaPass.c_str());
+  uint32_t t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(250);
+  if (WiFi.status() != WL_CONNECTED) {
+    gServer.send(200, "application/json", "{\"ok\":false,\"error\":\"no_conecta_wifi\"}");
+    backToAp();
+    return;
+  }
+  WiFiClientSecure client;
+  client.setInsecure(); // NOTA SEGURIDAD: sin validar cert (riesgo MITM en red local). TODO: CA bundle al probar en HW.
+  httpUpdate.rebootOnUpdate(true);
+  httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS); // GitHub -> CDN (302)
+  t_httpUpdate_return ret = httpUpdate.update(client, OTA_URL);
+  if (ret == HTTP_UPDATE_FAILED) {
+    String e = String("{\"ok\":false,\"error\":\"update_fail\",\"detail\":\"") +
+               jsonEsc(httpUpdate.getLastErrorString()) + "\"}";
+    gServer.send(200, "application/json", e);
+    backToAp();
+  } else if (ret == HTTP_UPDATE_NO_UPDATES) {
+    gServer.send(200, "application/json", "{\"ok\":false,\"error\":\"sin_updates\"}");
+    backToAp();
+  }
+  // HTTP_UPDATE_OK -> reinicia solo (rebootOnUpdate), la conexion se corta
+}
+
 /* --- API ----------------------------------------------------------------- */
 bool mcpApStart() {
   if (gActive) return true;
+  loadStaCreds();
   WiFi.mode(WIFI_AP);
   if (!WiFi.softAP(MCP_AP_SSID, MCP_AP_PASS)) return false;
   delay(100);
@@ -153,6 +246,9 @@ bool mcpApStart() {
   gServer.on("/", HTTP_GET, handleRoot);
   gServer.on("/cmd", HTTP_POST, handleCmd);
   gServer.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
+  gServer.on("/wifi_get", HTTP_GET, handleWifiGet);
+  gServer.on("/wifi_save", HTTP_POST, handleWifiSave);
+  gServer.on("/ota_pull", HTTP_POST, handleOtaPull);
   gServer.onNotFound(handleRoot);   // cualquier URL -> la pagina (amistoso con el movil)
   gServer.begin();
   gActive = true;
@@ -177,3 +273,5 @@ void mcpApTick() {
 const char* mcpApSsid() { return MCP_AP_SSID; }
 const char* mcpApPass() { return MCP_AP_PASS; }
 const char* mcpApIp()   { return gIp; }
+const char* mcpStaSsid() { return gStaSsid.c_str(); }
+const char* mcpStaPass() { return gStaPass.c_str(); }

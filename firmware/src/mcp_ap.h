@@ -17,6 +17,8 @@
 #define MCP_AP_SSID   "ESPectro"          // nombre de la red que crea el equipo
 #define MCP_AP_PASS   "espectro-field"    // clave WPA2 (minimo 8 caracteres)
 #define MCP_AP_PORT   80                  // puerto del servidor web
+// --- OTA pull (Fase B): URL del .bin del ultimo Release de GitHub ---------
+#define OTA_URL "https://github.com/lank-one/ESPectro/releases/latest/download/firmware.bin"
 /* ========================================================================= */
 
 // Arranca el SoftAP + servidor web. Devuelve true si el AP se levanto.
@@ -35,3 +37,7 @@ void mcpApTick();
 const char* mcpApSsid();   // SSID del AP
 const char* mcpApPass();   // clave del AP
 const char* mcpApIp();     // IP del portal (normalmente 192.168.4.1)
+
+// Credenciales WiFi STA guardadas (Fase A OTA pull). Vacio si no hay red.
+const char* mcpStaSsid();
+const char* mcpStaPass();
