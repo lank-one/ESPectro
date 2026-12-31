@@ -11,7 +11,8 @@
 #include <NimBLEDevice.h>
 #include <WiFi.h>
 
-#define FW_VERSION "espectro-mcp-1.5"
+#define FW_VERSION "espectro-mcp-1.6"
+extern bool sdCardReady;   // definido en main.cpp
 
 /* --------------------------- lector de líneas USB ------------------------ */
 static char   lineBuf[512];
@@ -22,6 +23,9 @@ void mcpIrInit();
 void mcpIrList(const String& dir, const String& file, Print& out);
 bool mcpIrSend(const String& dir, const String& file, const String& name, int index, Print& out);
 void mcpIrRead(uint32_t timeoutMs, Print& out);
+bool mcpIrDelete(const String& dir, const String& file, Print& out);
+bool mcpIrRename(const String& dir, const String& file, const String& newname, Print& out);
+bool mcpIrRenameSignal(const String& dir, const String& file, int index, const String& newname, Print& out);
 void mcpIrTvBGone(Print& out);
 
 /* ------------------------------ comandos --------------------------------- */
@@ -29,6 +33,24 @@ static void cmdPing(Print& out) {
   JsonDocument res;
   res["ok"] = true; res["cmd"] = "ping";
   res["device"] = "ESPectro"; res["fw"] = FW_VERSION;
+  serializeJson(res, out); out.println();
+}
+
+static void cmdStatus(Print& out) {
+  JsonDocument res;
+  res["ok"] = true; res["cmd"] = "status";
+  res["device"] = "ESPectro"; res["fw"] = FW_VERSION;
+  res["uptime_s"] = (uint32_t)(millis() / 1000);
+  res["heap_free"] = ESP.getFreeHeap();
+  res["heap_size"] = ESP.getHeapSize();
+  res["ap_ip"]   = WiFi.softAPIP().toString();
+  res["clients"] = WiFi.softAPgetStationNum();
+  bool sta = (WiFi.status() == WL_CONNECTED);
+  res["sta"] = sta;
+  res["sta_ssid"] = sta ? WiFi.SSID() : String("");
+  res["sta_ip"]   = sta ? WiFi.localIP().toString() : String("");
+  res["rssi"]     = sta ? WiFi.RSSI() : 0;
+  res["sd"] = sdCardReady;
   serializeJson(res, out); out.println();
 }
 
@@ -165,6 +187,10 @@ void mcpHandleLine(const char* line, Print& out) {
   else if (!strcmp(cmd, "ir_send"))    mcpIrSend(req["dir"] | "", req["file"] | "", req["name"] | "", req["index"] | -1, out);
     else if (!strcmp(cmd, "ir_read"))    { uint32_t s = req["seconds"] | 8; mcpIrRead(s * 1000UL, out); }
   else if (!strcmp(cmd, "ir_tvbgone")) mcpIrTvBGone(out);
+  else if (!strcmp(cmd, "ir_delete"))  mcpIrDelete(req["dir"] | "", req["file"] | "", out);
+  else if (!strcmp(cmd, "ir_rename")) mcpIrRename(req["dir"] | "", req["file"] | "", req["name"] | "", out);
+  else if (!strcmp(cmd, "ir_rename_signal")) mcpIrRenameSignal(req["dir"] | "", req["file"] | "", req["index"] | -1, req["name"] | "", out);
+  else if (!strcmp(cmd, "status"))     cmdStatus(out);
   else                                 sendError(out, "cmd_desconocido", cmd);
 }
 

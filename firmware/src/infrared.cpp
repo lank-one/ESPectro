@@ -2277,6 +2277,57 @@ void mcpIrList(const String& dir, const String& file, Print& out) {
   out.println("]}");
 }
 
+bool mcpIrRename(const String& dir, const String& file, const String& newname, Print& out) {
+  String d = dir.length() ? dir : String("/infrared");
+  if (!file.length() || !newname.length() || file.indexOf("..") >= 0 || newname.indexOf("..") >= 0) {
+    out.println("{\"ok\":false,\"cmd\":\"ir_rename\",\"error\":\"bad_args\"}"); return false;
+  }
+  String nn = newname; if (!nn.endsWith(".ir")) nn += ".ir";
+  bool ok = SD.rename(d + "/" + file, d + "/" + nn);
+  out.print("{\"ok\":"); out.print(ok ? "true" : "false");
+  out.print(",\"cmd\":\"ir_rename\",\"file\":\""); jsonEscapeTo(out, nn); out.println("\"}");
+  return ok;
+}
+
+bool mcpIrRenameSignal(const String& dir, const String& file, int index, const String& newname, Print& out) {
+  String d = dir.length() ? dir : String("/infrared");
+  if (!file.length() || index < 0 || !newname.length() || file.indexOf("..") >= 0) {
+    out.println("{\"ok\":false,\"cmd\":\"ir_rename_signal\",\"error\":\"bad_args\"}"); return false;
+  }
+  String path = d + "/" + file, tmp = d + "/.rn.tmp";
+  File in = SD.open(path, FILE_READ);
+  if (!in) { out.println("{\"ok\":false,\"cmd\":\"ir_rename_signal\",\"error\":\"open_failed\"}"); return false; }
+  SD.remove(tmp);
+  File o = SD.open(tmp, FILE_WRITE);
+  if (!o) { in.close(); out.println("{\"ok\":false,\"cmd\":\"ir_rename_signal\",\"error\":\"tmp_failed\"}"); return false; }
+  int idx = -1; bool done = false;
+  while (in.available()) {
+    String line = in.readStringUntil('\n');
+    if (line.endsWith("\r")) line.remove(line.length() - 1);
+    String t = line; t.trim();
+    if (t.startsWith("name:")) {
+      idx++;
+      if (idx == index) { o.print("name: "); o.print(newname); o.print("\n"); done = true; continue; }
+    }
+    o.print(line); o.print("\n");
+  }
+  in.close(); o.close();
+  if (done) { SD.remove(path); SD.rename(tmp, path); } else { SD.remove(tmp); }
+  out.print("{\"ok\":"); out.print(done ? "true" : "false"); out.println(",\"cmd\":\"ir_rename_signal\"}");
+  return done;
+}
+
+bool mcpIrDelete(const String& dir, const String& file, Print& out) {
+  String d = dir.length() ? dir : String("/infrared");
+  if (!file.length() || file.indexOf("..") >= 0) {
+    out.println("{\"ok\":false,\"cmd\":\"ir_delete\",\"error\":\"bad_file\"}"); return false;
+  }
+  bool ok = SD.remove(d + "/" + file);
+  out.print("{\"ok\":"); out.print(ok ? "true" : "false");
+  out.print(",\"cmd\":\"ir_delete\",\"file\":\""); jsonEscapeTo(out, file); out.println("\"}");
+  return ok;
+}
+
 bool mcpIrSend(const String& dir, const String& file, const String& name, int index, Print& out) {
   mcpIrInit();
   irExplorer.currentDir = dir.length() ? dir : String("/infrared");

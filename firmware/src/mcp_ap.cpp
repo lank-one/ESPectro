@@ -13,9 +13,12 @@
 #include <HTTPUpdate.h>
 #include <WiFiClientSecure.h>
 #include "web_icon.h"      // icono PWA (ICON_PNG / ICON_PNG_LEN)
+#include <DNSServer.h>      // captive portal
+#include <SD.h>             // descarga de capturas IR
 void companionNotice(const char* cmd);   // definida en settings.cpp (feedback OLED)
 
 static WebServer gServer(MCP_AP_PORT);
+static DNSServer gDns;                 // DNS captivo (redirige todo al AP)
 static bool gActive = false;
 static char gIp[20] = "192.168.4.1";
 
@@ -100,9 +103,22 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
   .pwrap input[type=password]{margin-bottom:0;padding-right:46px;}
   .eye{position:absolute;right:4px;top:0;bottom:0;display:flex;align-items:center;width:auto;min-width:0;flex:none;margin:0;padding:0 12px;background:transparent;border:0;color:var(--mut);font-size:18px;cursor:pointer;}
   .eye:active{background:transparent;color:var(--cyan);box-shadow:none;}
+  .statusbox{margin-top:2px;}
+  .srow{display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:13px;}
+  .srow span{color:var(--mut);} .srow b{color:var(--fg);font-weight:600;text-align:right;word-break:break-word;}
+  .conbar{display:flex;justify-content:space-between;align-items:center;margin:4px 0;}
+  .conbar span{color:var(--mut);font-size:11px;letter-spacing:1px;text-transform:uppercase;}
+  .miniclr{flex:none;width:auto;min-width:0;padding:5px 12px;font-size:12px;}
+  .irhdr{color:var(--cyan);font-size:12px;margin:8px 0 4px;}
+  .irhdr .bk{cursor:pointer;color:var(--purple);}
+  .irfile{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--line);}
+  .irname{font-size:13px;color:var(--fg);cursor:pointer;word-break:break-word;flex:1;}
+  .iracts{display:flex;gap:4px;flex:none;}
+  .ico{flex:none;width:auto;min-width:0;padding:5px 10px;font-size:14px;}
+  .snd{flex:none;width:auto;min-width:0;padding:5px 12px;font-size:12px;}
 </style></head><body>
   <h1><span class="a">ESP</span><span class="b">ectro</span> <span class="c">// Companion</span></h1>
-  <div class="sub">control de campo &middot; local-first &middot; <span style="color:var(--cyan)">v1.5</span></div>
+  <div class="sub">control de campo &middot; local-first &middot; <span style="color:var(--cyan)">v1.6</span></div>
   <div class="tabs">
     <button class="tab active" data-t="sys"  onclick="tab('sys')">Sistema</button>
     <button class="tab"        data-t="wifi" onclick="tab('wifi')">WiFi</button>
@@ -111,7 +127,11 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
   </div>
 
   <div class="panel active" data-p="sys">
-    <div class="row"><button onclick="ping()">Ping</button></div>
+    <div class="row">
+      <button onclick="ping()">Ping</button>
+      <button onclick="estado()">Estado</button>
+    </div>
+    <div id="statusbox" class="statusbox"></div>
   </div>
 
   <div class="panel" data-p="wifi">
@@ -135,24 +155,23 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
 
   <div class="panel" data-p="ir">
     <div class="row">
-      <button onclick="cmd({cmd:'ir_list'})">Listar</button>
+      <button onclick="irFiles('/infrared')">Capturas</button>
+      <button onclick="irFiles('/infrared/assets')">Stock</button>
       <button onclick="cmd({cmd:'ir_tvbgone'})">TV-B-Gone</button>
     </div>
     <div class="row">
       <label>grabar seg <input id="irsec" type="number" value="8" min="1" max="30"></label>
       <button onclick="irRead()">Grabar</button>
     </div>
-    <div class="row">
-      <input type="text" id="irname" placeholder="Captura a enviar">
-      <button onclick="irSend()">Enviar</button>
-    </div>
+    <div id="irbrowser"></div>
   </div>
 
   <div id="status">listo.</div>
-  <pre id="out">// resultados aqui</pre>
+  <div class="conbar"><span>Consola</span><button class="miniclr" onclick="clearLog()">Limpiar</button></div>
+  <pre id="out">// consola &mdash; comandos y respuestas apareceran aqui</pre>
   <details>
     <summary>&#9881; Firmware y ajustes</summary>
-    <div class="sub">Firmware actual: <span style="color:var(--cyan)">v1.5</span></div>
+    <div class="sub">Firmware actual: <span style="color:var(--cyan)">v1.6</span></div>
     <h4>WiFi para actualizar online</h4>
     <input type="text" id="ssid" placeholder="Red WiFi (SSID)">
     <div class="pwrap">
@@ -184,23 +203,38 @@ function otaOut(t){document.getElementById('otamsg').textContent=t;}
 </script>
 <script>
 const out=document.getElementById('out'), st=document.getElementById('status');
+function logLine(s){const ts=new Date().toLocaleTimeString();out.textContent+=ts+' '+s+'\n';const L=out.textContent.split('\n');if(L.length>400)out.textContent=L.slice(-400).join('\n');out.scrollTop=out.scrollHeight;}
+function clearLog(){out.textContent='';}
+function logResponse(j){
+  if(j.ok===false){logLine('\u2717 '+(j.error||'error')+(j.detail?(' ('+j.detail+')'):''));return;}
+  let arrK=null;for(const k in j){if(Array.isArray(j[k]))arrK=k;}
+  if(arrK){logLine('\u2039 '+arrK+': '+j[arrK].length+' resultados');j[arrK].forEach(it=>logLine('   '+(typeof it==='object'?JSON.stringify(it):it)));}
+  else{logLine('\u2039 ok'+(j.cmd?(' \u00b7 '+j.cmd):''));}
+}
 async function cmd(obj){
   st.textContent='enviando '+obj.cmd+'...';
+  const extra=Object.entries(obj).filter(([k])=>k!=='cmd').map(([k,v])=>k+'='+v).join(' ');
+  logLine('\u203a '+obj.cmd+(extra?(' '+extra):''));
   try{
     const r=await fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
     const t=await r.text();
-    let j; try{j=JSON.parse(t);}catch(e){out.textContent=t;st.textContent='respuesta no-JSON';return;}
-    render(j); st.textContent='ok: '+obj.cmd;
-  }catch(e){ st.textContent='error de red: '+e; }
-}
-function render(j){
-  let head='';
-  for(const k in j){ if(Array.isArray(j[k])) head='// '+k+': '+j[k].length+' resultados\n'; }
-  out.textContent=head+JSON.stringify(j,null,2);
+    let j; try{j=JSON.parse(t);}catch(e){logLine('\u2039 '+t);st.textContent='respuesta no-JSON';return;}
+    logResponse(j); st.textContent='ok: '+obj.cmd;
+  }catch(e){ logLine('\u2717 error de red: '+e); st.textContent='error de red'; }
 }
 function ping(){cmd({cmd:'ping'});}
 function togglePw(){var p=document.getElementById('wpass');p.type=(p.type==='password'?'text':'password');}
+async function estado(){const b=document.getElementById('statusbox');b.innerHTML='<div class="srow">cargando...</div>';try{const r=await fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd:'status'})});const j=await r.json();const up=j.uptime_s||0;const upm=Math.floor(up/3600)+'h '+Math.floor((up%3600)/60)+'m '+(up%60)+'s';const kb=x=>Math.round((x||0)/1024)+' KB';const dot=v=>'<span style="color:'+(v?'var(--ok)':'var(--err)')+'">\u25cf</span> ';const rows=[['Firmware',j.fw||'?'],['Uptime',upm],['Heap libre',kb(j.heap_free)+' / '+kb(j.heap_size)],['IP del AP',j.ap_ip||'?'],['Clientes',(j.clients!=null?j.clients:'?')],['WiFi',dot(j.sta)+(j.sta?(j.sta_ssid+' \u00b7 '+j.sta_ip+' \u00b7 '+j.rssi+' dBm'):'desconectado')],['SD',dot(j.sd)+(j.sd?'OK':'no detectada')]];b.innerHTML=rows.map(x=>'<div class="srow"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('');}catch(e){b.innerHTML='<div class="srow">error leyendo estado</div>';}}
 function tab(t){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active',e.dataset.t===t));document.querySelectorAll('.panel').forEach(e=>e.classList.toggle('active',e.dataset.p===t));}
+let irDir='/infrared';
+async function irPost(o){const r=await fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});return r.json();}
+async function irFiles(d){irDir=d;const b=document.getElementById('irbrowser');b.innerHTML='<div class="irhdr">cargando '+d+'...</div>';try{const j=await irPost({cmd:'ir_list',dir:d});const fs=j.files||[];if(!fs.length){b.innerHTML='<div class="irhdr">'+d+' (vacio)</div>';return;}b.innerHTML='<div class="irhdr">'+d+' \u00b7 '+fs.length+' archivos</div>'+fs.map(f=>'<div class="irfile"><span class="irname" onclick="irOpen(\''+f+'\')">\ud83d\udcc1 '+f+'</span><span class="iracts"><button class="ico" onclick="irRen(\''+f+'\')">\u270f</button><button class="ico" onclick="irDl(\''+f+'\')">\u2b07</button><button class="ico" onclick="irDel(\''+f+'\')">\ud83d\uddd1</button></span></div>').join('');}catch(e){b.innerHTML='<div class="irhdr">error</div>';}}
+async function irOpen(f){const b=document.getElementById('irbrowser');b.innerHTML='<div class="irhdr">abriendo '+f+'...</div>';try{const j=await irPost({cmd:'ir_list',dir:irDir,file:f});const s=j.signals||[];let h='<div class="irhdr"><span class="bk" onclick="irFiles(irDir)">\u2039 volver</span> \u00b7 '+f+'</div>';h+=s.length?s.map(x=>'<div class="irfile"><span class="irname">\ud83d\udce1 '+x.name+'</span><span class="iracts"><button class="ico" onclick="irRenSig(\''+f+'\','+x.i+')">\u270f</button><button class="ico snd" onclick="irPlay(\''+f+'\','+x.i+')">\u25b6</button></span></div>').join(''):'<div class="irhdr">sin se\u00f1ales</div>';b.innerHTML=h;}catch(e){b.innerHTML='<div class="irhdr">error</div>';}}
+function irPlay(f,i){cmd({cmd:'ir_send',dir:irDir,file:f,index:i});}
+function irDel(f){if(!confirm('Borrar '+f+' ?'))return;cmd({cmd:'ir_delete',dir:irDir,file:f}).then(function(){irFiles(irDir);});}
+function irDl(f){window.open('/ir_get?dir='+encodeURIComponent(irDir)+'&file='+encodeURIComponent(f),'_blank');}
+function irRen(f){var n=prompt('Nuevo nombre del archivo (sin .ir):', f.replace(/\.ir$/,''));if(!n)return;cmd({cmd:'ir_rename',dir:irDir,file:f,name:n}).then(function(){irFiles(irDir);});}
+function irRenSig(f,i){var n=prompt('Nuevo nombre de la se\u00f1al:');if(!n)return;cmd({cmd:'ir_rename_signal',dir:irDir,file:f,index:i,name:n}).then(function(){irOpen(f);});}
 function wifi(){cmd({cmd:'wifi_scan'});}
 function ble(){const s=parseInt(document.getElementById('secs').value)||5;cmd({cmd:'ble_scan',secs:s});}
 function bleTrack(){const m=document.getElementById('btmac').value.trim();const s=parseInt(document.getElementById('secs').value)||5;if(!m){st.textContent='pon una MAC';return;}cmd({cmd:'ble_track',mac:m,secs:s});}
@@ -216,6 +250,12 @@ async function pull(){const pm=document.getElementById('pullmsg');pm.textContent
 /* --- Handlers HTTP -------------------------------------------------------- */
 static void handleRoot() {
   gServer.send_P(200, "text/html", PAGE_HTML);
+}
+
+// Captive portal: redirige cualquier host/ruta desconocida al portal (dispara el aviso del movil)
+static void handleCaptive() {
+  gServer.sendHeader("Location", String("http://") + gIp + "/", true);
+  gServer.send(302, "text/plain", "");
 }
 
 static void handleCmd() {
@@ -330,6 +370,8 @@ bool mcpApStart() {
   WiFi.mode(WIFI_AP);
   if (!WiFi.softAP(MCP_AP_SSID, MCP_AP_PASS)) return false;
   delay(100);
+  gDns.setTTL(0);
+  gDns.start(53, "*", WiFi.softAPIP());   // captive portal: cualquier dominio -> AP
   strncpy(gIp, WiFi.softAPIP().toString().c_str(), sizeof(gIp) - 1);
   gIp[sizeof(gIp) - 1] = '\0';
 
@@ -351,7 +393,17 @@ bool mcpApStart() {
       "\"icons\":[{\"src\":\"/icon.png\",\"sizes\":\"192x192\","
       "\"type\":\"image/png\",\"purpose\":\"any maskable\"}]}");
   });
-  gServer.onNotFound(handleRoot);   // cualquier URL -> la pagina (amistoso con el movil)
+  gServer.on("/ir_get", HTTP_GET, [](){
+    String dir = gServer.hasArg("dir") ? gServer.arg("dir") : String("/infrared");
+    String file = gServer.arg("file");
+    if (!file.length() || file.indexOf("..") >= 0) { gServer.send(400, "text/plain", "bad file"); return; }
+    File f = SD.open(dir + "/" + file, FILE_READ);
+    if (!f) { gServer.send(404, "text/plain", "no encontrado"); return; }
+    gServer.sendHeader("Content-Disposition", "attachment; filename=\"" + file + "\"");
+    gServer.streamFile(f, "text/plain");
+    f.close();
+  });
+  gServer.onNotFound(handleCaptive);   // captive portal: redirige al portal
   gServer.begin();
   gActive = true;
   return true;
@@ -360,6 +412,7 @@ bool mcpApStart() {
 void mcpApStop() {
   if (!gActive) return;
   gServer.stop();
+  gDns.stop();
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_OFF);
   gActive = false;
@@ -369,6 +422,7 @@ bool mcpApActive() { return gActive; }
 
 void mcpApTick() {
   if (!gActive) return;
+  gDns.processNextRequest();
   gServer.handleClient();
 }
 
