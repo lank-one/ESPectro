@@ -41,3 +41,8 @@ const char* mcpApIp();     // IP del portal (normalmente 192.168.4.1)
 // Credenciales WiFi STA guardadas (Fase A OTA pull). Vacio si no hay red.
 const char* mcpStaSsid();
 const char* mcpStaPass();
+
+// Ultimo comando recibido por el Companion (para feedback en la OLED).
+const char* mcpApLastCmd();
+uint32_t    mcpApLastCmdAt();
+int         mcpApClients();   // nº de dispositivos conectados al AP

@@ -12,6 +12,8 @@
 #include <Preferences.h>
 #include <HTTPUpdate.h>
 #include <WiFiClientSecure.h>
+#include "web_icon.h"      // icono PWA (ICON_PNG / ICON_PNG_LEN)
+void companionNotice(const char* cmd);   // definida en settings.cpp (feedback OLED)
 
 static WebServer gServer(MCP_AP_PORT);
 static bool gActive = false;
@@ -20,6 +22,8 @@ static char gIp[20] = "192.168.4.1";
 /* --- Credenciales WiFi STA guardadas en NVS (Fase A OTA pull) ------------- */
 static Preferences gPrefs;
 static String gStaSsid, gStaPass;
+static char gLastCmd[20] = "";   // ultimo comando recibido por el Companion (feedback OLED)
+static uint32_t gLastCmdAt = 0;
 
 static void loadStaCreds() {
   gPrefs.begin("espectro", true);                 // solo lectura
@@ -55,6 +59,14 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ESPectro Companion</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<meta name="theme-color" content="#0a0a12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ESPectro">
 <style>
   :root{--bg:#0b0b12;--purple:#c02dff;--cyan:#23e3e3;--fg:#ece8f5;--mut:#7d769b;--card:#15121f;--ok:#23e3e3;--err:#ff4d6d;--line:#2a2440;}
   *{box-sizing:border-box;font-family:ui-monospace,Menlo,Consolas,monospace;}
@@ -75,31 +87,87 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
   #status{font-size:12px;margin:6px 0;color:var(--mut);min-height:16px;}
   #otamsg{font-size:12px;color:var(--mut);min-height:16px;margin-top:4px;}
   pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-word;max-height:55vh;overflow:auto;}
+  pre{min-height:42vh;}
+  .tabs{display:flex;gap:4px;margin:4px 0 8px;}
+  .tab{flex:1;background:var(--card);color:var(--mut);border:1px solid var(--line);border-radius:8px 8px 0 0;padding:9px 4px;font-size:13px;cursor:pointer;}
+  .tab.active{color:var(--cyan);border-color:var(--cyan);}
+  .panel{display:none;} .panel.active{display:block;}
+  details{margin-top:14px;border-top:1px solid var(--line);}
+  summary{cursor:pointer;color:var(--cyan);font-size:12px;letter-spacing:1px;text-transform:uppercase;padding:12px 0;list-style:none;}
+  summary::-webkit-details-marker{display:none;}
+  h4{color:var(--mut);font-size:12px;margin:12px 0 6px;}
+  .pwrap{position:relative;margin-bottom:8px;}
+  .pwrap input[type=password]{margin-bottom:0;padding-right:46px;}
+  .eye{position:absolute;right:4px;top:0;bottom:0;display:flex;align-items:center;width:auto;min-width:0;flex:none;margin:0;padding:0 12px;background:transparent;border:0;color:var(--mut);font-size:18px;cursor:pointer;}
+  .eye:active{background:transparent;color:var(--cyan);box-shadow:none;}
 </style></head><body>
   <h1><span class="a">ESP</span><span class="b">ectro</span> <span class="c">// Companion</span></h1>
-  <div class="sub">control de campo &middot; local-first &middot; <span style="color:var(--cyan)">v1.4</span></div>
-  <div class="row">
-    <button onclick="ping()">Ping</button>
-    <button onclick="wifi()">WiFi scan</button>
+  <div class="sub">control de campo &middot; local-first &middot; <span style="color:var(--cyan)">v1.5</span></div>
+  <div class="tabs">
+    <button class="tab active" data-t="sys"  onclick="tab('sys')">Sistema</button>
+    <button class="tab"        data-t="wifi" onclick="tab('wifi')">WiFi</button>
+    <button class="tab"        data-t="ble"  onclick="tab('ble')">BLE</button>
+    <button class="tab"        data-t="ir"   onclick="tab('ir')">IR</button>
   </div>
-  <div class="row">
-    <label>BLE segundos <input id="secs" type="number" value="5" min="1" max="30"></label>
-    <button onclick="ble()">BLE scan</button>
+
+  <div class="panel active" data-p="sys">
+    <div class="row"><button onclick="ping()">Ping</button></div>
   </div>
+
+  <div class="panel" data-p="wifi">
+    <div class="row">
+      <button onclick="cmd({cmd:'wifi_scan'})">Scan</button>
+      <button onclick="cmd({cmd:'wifi_start'})">Start</button>
+      <button onclick="cmd({cmd:'wifi_stop'})">Stop</button>
+    </div>
+  </div>
+
+  <div class="panel" data-p="ble">
+    <div class="row">
+      <label>seg <input id="secs" type="number" value="5" min="1" max="30"></label>
+      <button onclick="ble()">Scan</button>
+    </div>
+    <div class="row">
+      <input type="text" id="btmac" placeholder="MAC (AA:BB:..)">
+      <button onclick="bleTrack()">Track</button>
+    </div>
+  </div>
+
+  <div class="panel" data-p="ir">
+    <div class="row">
+      <button onclick="cmd({cmd:'ir_list'})">Listar</button>
+      <button onclick="cmd({cmd:'ir_tvbgone'})">TV-B-Gone</button>
+    </div>
+    <div class="row">
+      <label>grabar seg <input id="irsec" type="number" value="8" min="1" max="30"></label>
+      <button onclick="irRead()">Grabar</button>
+    </div>
+    <div class="row">
+      <input type="text" id="irname" placeholder="Captura a enviar">
+      <button onclick="irSend()">Enviar</button>
+    </div>
+  </div>
+
   <div id="status">listo.</div>
   <pre id="out">// resultados aqui</pre>
-  <h3>Config WiFi</h3>
-  <div class="sub">para actualizar online (OTA desde internet)</div>
-  <input type="text" id="ssid" placeholder="Red WiFi (SSID)">
-  <input type="password" id="wpass" placeholder="Contrase&ntilde;a">
-  <button onclick="saveWifi()">Guardar WiFi</button>
-  <div id="wifimsg" class="sub">&mdash;</div>
-  <button id="pullbtn" onclick="pull()">Buscar actualizaci&oacute;n</button>
-  <div id="pullmsg" class="sub">&mdash;</div>
-  <h3>Firmware (OTA)</h3>
-<input type="file" id="fw">
-<button id="otabtn" onclick="flash()">Actualizar firmware</button>
-<div id="otamsg"></div>
+  <details>
+    <summary>&#9881; Firmware y ajustes</summary>
+    <div class="sub">Firmware actual: <span style="color:var(--cyan)">v1.5</span></div>
+    <h4>WiFi para actualizar online</h4>
+    <input type="text" id="ssid" placeholder="Red WiFi (SSID)">
+    <div class="pwrap">
+      <input type="password" id="wpass" placeholder="Contrase&ntilde;a">
+      <button type="button" class="eye" onclick="togglePw()" aria-label="Mostrar contrase&ntilde;a">&#128065;</button>
+    </div>
+    <button onclick="saveWifi()">Guardar WiFi</button>
+    <div id="wifimsg" class="sub">&mdash;</div>
+    <button id="pullbtn" onclick="pull()">Buscar actualizaci&oacute;n</button>
+    <div id="pullmsg" class="sub">&mdash;</div>
+    <h4>Actualizar por archivo (.bin)</h4>
+    <input type="file" id="fw">
+    <button id="otabtn" onclick="flash()">Actualizar firmware</button>
+    <div id="otamsg"></div>
+  </details>
 <script>
 function flash(){
   var f=document.getElementById('fw').files[0];
@@ -131,12 +199,17 @@ function render(j){
   out.textContent=head+JSON.stringify(j,null,2);
 }
 function ping(){cmd({cmd:'ping'});}
+function togglePw(){var p=document.getElementById('wpass');p.type=(p.type==='password'?'text':'password');}
+function tab(t){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active',e.dataset.t===t));document.querySelectorAll('.panel').forEach(e=>e.classList.toggle('active',e.dataset.p===t));}
 function wifi(){cmd({cmd:'wifi_scan'});}
 function ble(){const s=parseInt(document.getElementById('secs').value)||5;cmd({cmd:'ble_scan',secs:s});}
+function bleTrack(){const m=document.getElementById('btmac').value.trim();const s=parseInt(document.getElementById('secs').value)||5;if(!m){st.textContent='pon una MAC';return;}cmd({cmd:'ble_track',mac:m,secs:s});}
+function irRead(){const s=parseInt(document.getElementById('irsec').value)||8;cmd({cmd:'ir_read',seconds:s});}
+function irSend(){const n=document.getElementById('irname').value.trim();if(!n){st.textContent='pon un nombre de captura';return;}cmd({cmd:'ir_send',name:n});}
 async function loadWifi(){try{const r=await fetch('/wifi_get');const j=await r.json();document.getElementById('wifimsg').textContent=j.set?('Red guardada: '+j.ssid):'Sin red guardada';if(j.set)document.getElementById('ssid').value=j.ssid;}catch(e){document.getElementById('wifimsg').textContent='';}}
 async function saveWifi(){const ssid=document.getElementById('ssid').value.trim();const pass=document.getElementById('wpass').value;const wm=document.getElementById('wifimsg');if(!ssid){wm.textContent='Pon un SSID';return;}wm.textContent='Guardando...';try{const r=await fetch('/wifi_save',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'ssid='+encodeURIComponent(ssid)+'&pass='+encodeURIComponent(pass)});const j=await r.json();wm.textContent=j.ok?('Guardado: '+ssid):('Error: '+(j.error||''));}catch(e){wm.textContent='error de red';}}
 loadWifi();
-async function pull(){const pm=document.getElementById('pullmsg');pm.textContent='Conectando a WiFi y buscando...';try{const r=await fetch('/ota_pull',{method:'POST'});const j=await r.json();pm.textContent=j.ok?'Actualizando...':('Error: '+(j.error||'')+(j.detail?(' ('+j.detail+')'):''));}catch(e){pm.textContent='Conexi\u00f3n cortada (si encontr\u00f3 update, est\u00e1 reiniciando \u2014 recon\u00e9ctate al AP)';}}
+async function pull(){const pm=document.getElementById('pullmsg');pm.textContent='Conectando a WiFi y buscando...';const MSG={sin_wifi:'Configura primero el WiFi',no_conecta_wifi:'No se pudo conectar al WiFi',sin_release:'No hay actualizaci\u00f3n disponible',sin_updates:'Ya tienes la \u00faltima versi\u00f3n',update_fail:'Fallo al actualizar'};try{const r=await fetch('/ota_pull',{method:'POST'});const j=await r.json();if(j.ok){pm.textContent='Actualizando...';}else{var m=MSG[j.error]||('Error: '+(j.error||''));if(j.error==='update_fail'&&j.detail)m+=' ('+j.detail+')';pm.textContent=m;}}catch(e){pm.textContent='Conexi\u00f3n cortada (si encontr\u00f3 update, est\u00e1 reiniciando \u2014 recon\u00e9ctate al AP)';}}
 </script>
 </body></html>)PAGE";
 
@@ -150,6 +223,18 @@ static void handleCmd() {
   body.trim();
   StringPrint cap;
   if (body.length() && body[0] == '{') {
+    // feedback OLED: guarda el nombre del comando para mostrarlo en la pantalla del device
+    int p = body.indexOf("\"cmd\"");
+    if (p >= 0) {
+      int c = body.indexOf(':', p);
+      int q1 = (c >= 0) ? body.indexOf('"', c + 1) : -1;
+      int q2 = (q1 >= 0) ? body.indexOf('"', q1 + 1) : -1;
+      if (q1 >= 0 && q2 > q1) {
+        body.substring(q1 + 1, q2).toCharArray(gLastCmd, sizeof(gLastCmd));
+        gLastCmdAt = millis();
+        companionNotice(gLastCmd);   // pinta el aviso ANTES de ejecutar (comandos lentos)
+      }
+    }
     mcpHandleLine(body.c_str(), cap);
   }
   if (cap.s.length() == 0) cap.s = "{\"ok\":false,\"error\":\"comando_vacio\"}\n";
@@ -222,9 +307,14 @@ static void handleOtaPull() {
   httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS); // GitHub -> CDN (302)
   t_httpUpdate_return ret = httpUpdate.update(client, OTA_URL);
   if (ret == HTTP_UPDATE_FAILED) {
-    String e = String("{\"ok\":false,\"error\":\"update_fail\",\"detail\":\"") +
-               jsonEsc(httpUpdate.getLastErrorString()) + "\"}";
-    gServer.send(200, "application/json", e);
+    String det = httpUpdate.getLastErrorString();
+    if (det.indexOf("404") >= 0 || det.indexOf("Not Found") >= 0) {
+      gServer.send(200, "application/json", "{\"ok\":false,\"error\":\"sin_release\"}");  // no hay firmware.bin publicado
+    } else {
+      String e = String("{\"ok\":false,\"error\":\"update_fail\",\"detail\":\"") +
+                 jsonEsc(det) + "\"}";
+      gServer.send(200, "application/json", e);
+    }
     backToAp();
   } else if (ret == HTTP_UPDATE_NO_UPDATES) {
     gServer.send(200, "application/json", "{\"ok\":false,\"error\":\"sin_updates\"}");
@@ -249,6 +339,18 @@ bool mcpApStart() {
   gServer.on("/wifi_get", HTTP_GET, handleWifiGet);
   gServer.on("/wifi_save", HTTP_POST, handleWifiSave);
   gServer.on("/ota_pull", HTTP_POST, handleOtaPull);
+  gServer.on("/icon.png", HTTP_GET, [](){
+    gServer.sendHeader("Cache-Control", "max-age=604800");
+    gServer.send_P(200, "image/png", (const char*)ICON_PNG, ICON_PNG_LEN);
+  });
+  gServer.on("/manifest.json", HTTP_GET, [](){
+    gServer.send(200, "application/manifest+json",
+      "{\"name\":\"ESPectro Companion\",\"short_name\":\"ESPectro\","
+      "\"start_url\":\"/\",\"scope\":\"/\",\"display\":\"standalone\","
+      "\"background_color\":\"#0a0a12\",\"theme_color\":\"#0a0a12\","
+      "\"icons\":[{\"src\":\"/icon.png\",\"sizes\":\"192x192\","
+      "\"type\":\"image/png\",\"purpose\":\"any maskable\"}]}");
+  });
   gServer.onNotFound(handleRoot);   // cualquier URL -> la pagina (amistoso con el movil)
   gServer.begin();
   gActive = true;
@@ -273,5 +375,8 @@ void mcpApTick() {
 const char* mcpApSsid() { return MCP_AP_SSID; }
 const char* mcpApPass() { return MCP_AP_PASS; }
 const char* mcpApIp()   { return gIp; }
+const char* mcpApLastCmd()  { return gLastCmd; }
+uint32_t    mcpApLastCmdAt() { return gLastCmdAt; }
+int         mcpApClients()   { return WiFi.softAPgetStationNum(); }
 const char* mcpStaSsid() { return gStaSsid.c_str(); }
 const char* mcpStaPass() { return gStaPass.c_str(); }

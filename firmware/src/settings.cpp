@@ -405,26 +405,58 @@ void renderCompanionSetting() {
   display.clearDisplay();
   display.setTextColor(1);
   display.setTextWrap(false);
-
   display.setTextSize(1);
-  display.setCursor(2, 2);
-  display.print("Companion AP");
-  display.drawFastHLine(0, 12, 128, 1);
 
-  display.setCursor(2, 18);
-  display.print("Red:  "); display.print(mcpApSsid());
-  display.setCursor(2, 30);
-  display.print("Pass: "); display.print(mcpApPass());
-  display.setCursor(2, 42);
-  display.print("http://"); display.print(mcpApIp());
-
-  display.setCursor(2, 56);
-  display.print("BACK = apagar AP");
+  if (mcpApClients() == 0) {
+    // --- Sin conexion: datos para conectarse ---
+    display.setCursor(2, 2);  display.print("Companion AP");
+    display.drawFastHLine(0, 12, 128, 1);
+    display.setCursor(2, 18); display.print("Red:  "); display.print(mcpApSsid());
+    display.setCursor(2, 30); display.print("Pass: "); display.print(mcpApPass());
+    display.setCursor(2, 42); display.print("http://"); display.print(mcpApIp());
+    display.setCursor(2, 56); display.print("BACK = apagar AP");
+  } else {
+    // --- Conectado: pantalla de actividad ---
+    display.setCursor(2, 2);  display.print("COMPANION");
+    display.fillCircle(123, 5, 3, 1);                 // conectado
+    display.drawFastHLine(0, 12, 128, 1);
+    display.setCursor(2, 18); display.print("Ultimo comando:");
+    if (mcpApLastCmd()[0]) {
+      display.fillRect(0, 29, 128, 17, 1);            // barra resaltada
+      display.setTextColor(0);
+      display.setTextSize(2);
+      display.setCursor(3, 31); display.print(mcpApLastCmd());
+      display.setTextSize(1);
+      display.setTextColor(1);
+    } else {
+      display.setCursor(2, 34); display.print("(esperando...)");
+    }
+    bool recent = (mcpApLastCmdAt() != 0 && millis() - mcpApLastCmdAt() < 1500);
+    display.setCursor(2, 50); display.print(recent ? ">> ejecutando" : "listo");
+    display.setCursor(2, 56); display.print("BACK = apagar AP");
+  }
   display.display();
+}
+
+// Aviso inmediato en la OLED cuando entra un comando por el Companion (lo llama mcp_ap.cpp)
+void companionNotice(const char* cmd) {
+  (void)cmd;   // el nombre ya esta en mcpApLastCmd()
+  if (currentDetail == SETTINGS_COMPANION) renderCompanionSetting();
 }
 
 void handleCompanionDetail(bool okClick, bool backClick) {
   (void)okClick;
+  static uint32_t shownCmdAt = 0;
+  static bool noticeShown = false;
+  static int shownClients = -1;
+  int clients = mcpApClients();
+  uint32_t lastAt = mcpApLastCmdAt();
+  if (clients != shownClients) { shownClients = clients; companionNeedRedraw = true; }   // (des)conexion
+  if (lastAt != shownCmdAt) { shownCmdAt = lastAt; companionNeedRedraw = true; }          // comando nuevo
+  bool noticeActive = (lastAt != 0 && millis() - lastAt < 1500);
+  if (noticeShown && !noticeActive) companionNeedRedraw = true;                           // revertir estado
+  noticeShown = noticeActive;
+
   if (companionNeedRedraw) {
     renderCompanionSetting();
   }

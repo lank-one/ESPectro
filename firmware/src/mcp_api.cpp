@@ -11,7 +11,7 @@
 #include <NimBLEDevice.h>
 #include <WiFi.h>
 
-#define FW_VERSION "espectro-mcp-0.2"
+#define FW_VERSION "espectro-mcp-1.5"
 
 /* --------------------------- lector de líneas USB ------------------------ */
 static char   lineBuf[512];
