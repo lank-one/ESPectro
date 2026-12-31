@@ -2385,6 +2385,45 @@ void mcpIrRead(uint32_t timeoutMs, Print& out) {
   irrecv.disableIRIn();
 }
 
+void mcpIrCapture(const String& file, const String& name, uint32_t timeoutMs, Print& out) {
+  mcpIrInit();
+  irExplorer.currentDir = "/infrared";
+  strDeviceContent = "";
+  irrecv.enableIRIn();
+  uint32_t start = millis();
+  bool got = false;
+  while (millis() - start < timeoutMs) {
+    if (irrecv.decode(&results)) {
+      if (results.repeat) { irrecv.resume(); continue; }
+      got = true; break;
+    }
+    delay(10); yield();
+  }
+  if (!got) { irrecv.disableIRIn(); out.println("{\"ok\":false,\"cmd\":\"ir_capture\",\"error\":\"timeout\"}"); return; }
+  appendToDeviceContent(name.length() ? name : String("Signal"));
+  irrecv.resume();
+  irrecv.disableIRIn();
+
+  bool ok = false; String fname = file;
+  if (fname.length()) {
+    if (fname.indexOf("..") >= 0) { out.println("{\"ok\":false,\"cmd\":\"ir_capture\",\"error\":\"bad_file\"}"); return; }
+    if (!fname.endsWith(".ir")) fname += ".ir";
+    String path = "/infrared/" + fname;
+    bool existed = SD.exists(path);
+    File wf = SD.open(path, existed ? FILE_APPEND : FILE_WRITE);
+    if (wf) {
+      if (!existed) { wf.println("Filetype: IR signals file"); wf.println("Version: 1"); wf.println("#"); }
+      wf.print(strDeviceContent);
+      wf.close(); ok = true;
+    }
+  } else {
+    ok = saveIRSignal();   // auto: Infrared_N.ir
+    fname = "Infrared_?.ir";
+  }
+  out.print("{\"ok\":"); out.print(ok ? "true" : "false");
+  out.print(",\"cmd\":\"ir_capture\",\"file\":\""); jsonEscapeTo(out, fname); out.println("\"}");
+}
+
 void mcpIrTvBGone(Print& out) {
   mcpIrInit();
   irAbortRequested = false;

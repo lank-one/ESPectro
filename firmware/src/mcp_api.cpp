@@ -11,7 +11,7 @@
 #include <NimBLEDevice.h>
 #include <WiFi.h>
 
-#define FW_VERSION "espectro-mcp-1.6"
+#define FW_VERSION "espectro-mcp-1.7"
 extern bool sdCardReady;   // definido en main.cpp
 
 /* --------------------------- lector de líneas USB ------------------------ */
@@ -26,6 +26,7 @@ void mcpIrRead(uint32_t timeoutMs, Print& out);
 bool mcpIrDelete(const String& dir, const String& file, Print& out);
 bool mcpIrRename(const String& dir, const String& file, const String& newname, Print& out);
 bool mcpIrRenameSignal(const String& dir, const String& file, int index, const String& newname, Print& out);
+void mcpIrCapture(const String& file, const String& name, uint32_t timeoutMs, Print& out);
 void mcpIrTvBGone(Print& out);
 
 /* ------------------------------ comandos --------------------------------- */
@@ -190,6 +191,7 @@ void mcpHandleLine(const char* line, Print& out) {
   else if (!strcmp(cmd, "ir_delete"))  mcpIrDelete(req["dir"] | "", req["file"] | "", out);
   else if (!strcmp(cmd, "ir_rename")) mcpIrRename(req["dir"] | "", req["file"] | "", req["name"] | "", out);
   else if (!strcmp(cmd, "ir_rename_signal")) mcpIrRenameSignal(req["dir"] | "", req["file"] | "", req["index"] | -1, req["name"] | "", out);
+  else if (!strcmp(cmd, "ir_capture")) { uint32_t s = req["seconds"] | 8; mcpIrCapture(req["file"] | "", req["name"] | "", s * 1000UL, out); }
   else if (!strcmp(cmd, "status"))     cmdStatus(out);
   else                                 sendError(out, "cmd_desconocido", cmd);
 }

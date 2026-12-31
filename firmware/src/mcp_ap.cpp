@@ -118,7 +118,7 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
   .snd{flex:none;width:auto;min-width:0;padding:5px 12px;font-size:12px;}
 </style></head><body>
   <h1><span class="a">ESP</span><span class="b">ectro</span> <span class="c">// Companion</span></h1>
-  <div class="sub">control de campo &middot; local-first &middot; <span style="color:var(--cyan)">v1.6</span></div>
+  <div class="sub">control de campo &middot; local-first &middot; <span style="color:var(--cyan)">v1.7</span></div>
   <div class="tabs">
     <button class="tab active" data-t="sys"  onclick="tab('sys')">Sistema</button>
     <button class="tab"        data-t="wifi" onclick="tab('wifi')">WiFi</button>
@@ -161,7 +161,7 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
     </div>
     <div class="row">
       <label>grabar seg <input id="irsec" type="number" value="8" min="1" max="30"></label>
-      <button onclick="irRead()">Grabar</button>
+      <button onclick="irCapture()">Grabar</button>
     </div>
     <div id="irbrowser"></div>
   </div>
@@ -171,7 +171,7 @@ static const char PAGE_HTML[] PROGMEM = R"PAGE(<!DOCTYPE html>
   <pre id="out">// consola &mdash; comandos y respuestas apareceran aqui</pre>
   <details>
     <summary>&#9881; Firmware y ajustes</summary>
-    <div class="sub">Firmware actual: <span style="color:var(--cyan)">v1.6</span></div>
+    <div class="sub">Firmware actual: <span style="color:var(--cyan)">v1.7</span></div>
     <h4>WiFi para actualizar online</h4>
     <input type="text" id="ssid" placeholder="Red WiFi (SSID)">
     <div class="pwrap">
@@ -239,6 +239,7 @@ function wifi(){cmd({cmd:'wifi_scan'});}
 function ble(){const s=parseInt(document.getElementById('secs').value)||5;cmd({cmd:'ble_scan',secs:s});}
 function bleTrack(){const m=document.getElementById('btmac').value.trim();const s=parseInt(document.getElementById('secs').value)||5;if(!m){st.textContent='pon una MAC';return;}cmd({cmd:'ble_track',mac:m,secs:s});}
 function irRead(){const s=parseInt(document.getElementById('irsec').value)||8;cmd({cmd:'ir_read',seconds:s});}
+async function irCapture(){var fn=prompt('Guardar en archivo (ej: Philips):','');if(fn===null)return;var sn=prompt('Nombre de la se\u00f1al (ej: POWER):','Signal');if(sn===null)return;var sec=parseInt(document.getElementById('irsec').value)||8;st.textContent='grabando '+sec+'s... apunta el mando al receptor negro';logLine('\u203a ir_capture file='+fn+' name='+sn);try{const r=await fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd:'ir_capture',file:fn,name:sn,seconds:sec})});const j=await r.json();if(j.ok){logLine('\u2039 guardado: '+(j.file||''));irFiles('/infrared');}else{logLine('\u2717 '+(j.error||'fallo'));}st.textContent=j.ok?'captura guardada':'captura fallida';}catch(e){logLine('\u2717 error de red');st.textContent='error';}}
 function irSend(){const n=document.getElementById('irname').value.trim();if(!n){st.textContent='pon un nombre de captura';return;}cmd({cmd:'ir_send',name:n});}
 async function loadWifi(){try{const r=await fetch('/wifi_get');const j=await r.json();document.getElementById('wifimsg').textContent=j.set?('Red guardada: '+j.ssid):'Sin red guardada';if(j.set)document.getElementById('ssid').value=j.ssid;}catch(e){document.getElementById('wifimsg').textContent='';}}
 async function saveWifi(){const ssid=document.getElementById('ssid').value.trim();const pass=document.getElementById('wpass').value;const wm=document.getElementById('wifimsg');if(!ssid){wm.textContent='Pon un SSID';return;}wm.textContent='Guardando...';try{const r=await fetch('/wifi_save',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'ssid='+encodeURIComponent(ssid)+'&pass='+encodeURIComponent(pass)});const j=await r.json();wm.textContent=j.ok?('Guardado: '+ssid):('Error: '+(j.error||''));}catch(e){wm.textContent='error de red';}}
